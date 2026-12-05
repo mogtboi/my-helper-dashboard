@@ -36,7 +36,7 @@ function etaText(row) {
   return remark || "暫無班次";
 }
 
-export function createGmb(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
+export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOpenHub = null } = {}) {
   const state = {
     region: "KLN",
     query: "",
@@ -79,7 +79,10 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus } = {
 
   const paintHome = () => {
     if (!pins.length) {
-      root.innerHTML = `<p class="muted">未有釘選。去交通總覽搜尋專線小巴之後釘低。</p>`;
+      root.innerHTML = `<div class="home-empty">
+        <p class="muted">未有釘選小巴路線。</p>
+        ${onOpenHub ? `<button type="button" class="home-empty-btn" data-open-hub>去交通總覽新增 →</button>` : ""}
+      </div>`;
       return;
     }
     root.innerHTML = pins
@@ -89,7 +92,7 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus } = {
           ? rows.length
             ? rows.map((row) => `<li>${escapeHtml(etaText(row))}</li>`).join("")
             : `<li>暫時冇班次</li>`
-          : `<li class="muted">載入到站…</li>`;
+          : `<li class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></li>`;
         const id = pinId(pin);
         return `<article class="transit-pin">
           <div class="transit-pin-head">
@@ -286,6 +289,10 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus } = {
   };
 
   root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-hub]")) {
+      onOpenHub?.();
+      return;
+    }
     const unpinBtn = e.target.closest("[data-home-unpin]");
     if (unpinBtn) {
       const id = unpinBtn.dataset.homeUnpin || "";

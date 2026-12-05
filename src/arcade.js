@@ -3,13 +3,12 @@
  * Does not autoplay BGM. playBgm is returned for a later 3v3 phase only.
  */
 import { isMuted, playBgm, playSfx, setMuted, stopBgm } from "./audioEngine.js";
-import { mountJpQuiz } from "./jpQuiz.js";
+import { mountJpQuiz, getJpSummary } from "./jpQuiz.js";
 
-const GAMES = [
-  { id: "duel", title: "3v3", kicker: "對線卡牌", blurb: "對線直擊與戰術換位", soon: true },
-  { id: "jp", title: "JP 日文特訓", kicker: "50音・單字", blurb: "基本教學同 Lv.1–4", soon: false },
-  { id: "pet", title: "口袋像素夥伴", kicker: "點陣育成", blurb: "口袋裡的像素夥伴", soon: true },
-  { id: "2048", title: "2048", kicker: "經典益智", blurb: "單手滑動合併", soon: true },
+const SOON_GAMES = [
+  { id: "duel", title: "3v3", kicker: "對線卡牌", blurb: "對線直擊與戰術換位" },
+  { id: "pet", title: "口袋像素夥伴", kicker: "點陣育成", blurb: "口袋裡的像素夥伴" },
+  { id: "2048", title: "2048", kicker: "經典益智", blurb: "單手滑動合併" },
 ];
 
 function bindMute(btn) {
@@ -48,30 +47,64 @@ export function createArcade(root) {
     bindMute(sfx);
     head.append(title, sfx);
 
-    const intro = document.createElement("p");
-    intro.className = "muted arcade-intro";
-    intro.textContent = "JP 日文特訓可以開始。其他遊戲即將推出。";
-
     const status = document.createElement("p");
     status.className = "arcade-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
 
+    const summary = getJpSummary();
+    const hero = document.createElement("button");
+    hero.type = "button";
+    hero.className = "arcade-card arcade-hero";
+    hero.dataset.game = "jp";
+
+    const heroTop = document.createElement("span");
+    heroTop.className = "arcade-card-top";
+    const heroBadge = document.createElement("span");
+    heroBadge.className = "arcade-soon is-live";
+    heroBadge.textContent = "開放中 · Lv.1–5";
+    const heroKicker = document.createElement("span");
+    heroKicker.className = "arcade-kicker";
+    heroKicker.textContent = "平假名・片假名・N5・旅遊詞彙";
+    heroTop.append(heroBadge, heroKicker);
+
+    const heroTitle = document.createElement("span");
+    heroTitle.className = "arcade-card-title arcade-hero-title";
+    heroTitle.textContent = "JP 日文特訓";
+
+    const heroBlurb = document.createElement("span");
+    heroBlurb.className = "arcade-card-blurb";
+    heroBlurb.textContent = `今日 ${summary.todayCount} 題 · 連續 ${summary.streakDays} 日 · 錯題本 ${summary.wrongCount} 項`;
+
+    const heroCta = document.createElement("span");
+    heroCta.className = "arcade-hero-cta";
+    heroCta.textContent = "開始特訓 →";
+
+    hero.append(heroTop, heroTitle, heroBlurb, heroCta);
+    hero.addEventListener("click", () => {
+      if (!isMuted()) playSfx("tap");
+      mountJpQuiz(root, { onBack: showHub, bindMute });
+    });
+
+    const soonHeading = document.createElement("h3");
+    soonHeading.className = "arcade-section-h";
+    soonHeading.textContent = "即將推出";
+
     const grid = document.createElement("div");
     grid.className = "arcade-grid";
     grid.setAttribute("role", "list");
 
-    for (const game of GAMES) {
+    for (const game of SOON_GAMES) {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "arcade-card";
+      card.className = "arcade-card is-soon";
       card.dataset.game = game.id;
       card.style.setProperty("--arcade-card-bg", "none");
       card.setAttribute("role", "listitem");
 
       const badge = document.createElement("span");
       badge.className = "arcade-soon";
-      badge.textContent = game.soon ? "[Coming Soon]" : "Lv.1–4";
+      badge.textContent = "Soon";
 
       const kicker = document.createElement("span");
       kicker.className = "arcade-kicker";
@@ -92,10 +125,6 @@ export function createArcade(root) {
       card.append(top, name, blurb);
       card.addEventListener("click", () => {
         if (!isMuted()) playSfx("tap");
-        if (game.id === "jp") {
-          mountJpQuiz(root, { onBack: showHub, bindMute });
-          return;
-        }
         grid.querySelectorAll(".arcade-card").forEach((el) => el.classList.remove("is-pulsing"));
         card.classList.add("is-pulsing");
         status.textContent = `${game.title} 即將推出`;
@@ -107,9 +136,9 @@ export function createArcade(root) {
 
     const foot = document.createElement("p");
     foot.className = "arcade-foot";
-    foot.textContent = "進度／設定只存本機，唔會上雲。";
+    foot.textContent = "進度／錯題只存本機，唔會上雲。";
 
-    page.append(head, intro, status, grid, foot);
+    page.append(head, status, hero, soonHeading, grid, foot);
     root.append(page);
   };
 

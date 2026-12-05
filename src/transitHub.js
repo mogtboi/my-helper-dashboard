@@ -129,6 +129,11 @@ export function createTransitHub(root, options = {}) {
       if (!root.querySelector("#transit-modes")) shell();
       else showPanel();
     },
+    openMode(modeId) {
+      if (MODES.some((m) => m.id === modeId)) active = modeId;
+      if (!root.querySelector("#transit-modes")) shell();
+      else showPanel();
+    },
     refreshToggles() {
       paintModes();
     },

@@ -3521,3 +3521,454 @@ button.jp-kana {
 :root[data-theme="light"] .toast-btn {
   color: #ffffff;
 }
+
+/* === UI Polish (Desktop 2-col, Left Accent Stripe, Collapse, Chips, Empty State, Skeleton) === */
+.status-pill {
+  transition: opacity 0.35s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.status-pill.is-quiet {
+  opacity: 0.52;
+}
+
+.status-pill.is-warn {
+  opacity: 1;
+  color: var(--warn);
+  border-color: rgba(224, 122, 104, 0.5);
+  background: rgba(224, 122, 104, 0.14);
+}
+
+.morning-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.7rem;
+  min-height: 1.75rem;
+}
+
+.morning-chip {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.24rem 0.68rem;
+  min-height: 30px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+}
+
+.morning-chip:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+.morning-chip:active {
+  transform: scale(0.97);
+}
+
+.panel-collapse-btn {
+  appearance: none;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-collapse-btn:hover {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.45);
+}
+
+.panel.is-collapsed .panel-head {
+  margin-bottom: 0;
+}
+
+.panel.is-collapsed .panel-body {
+  display: none;
+}
+
+/* Unified subtle card border + crisp left category stripe */
+.panel[data-panel-id="clock"],
+.panel[data-panel-id="weather"],
+.panel[data-panel-id="holiday"],
+.panel[data-panel-id="bus"],
+.panel[data-panel-id="mtr"],
+.panel[data-panel-id="gmb"],
+.panel[data-panel-id="citybus"],
+.panel[data-panel-id="parking"],
+.panel[data-panel-id="radio"],
+.panel[data-panel-id="traffic"],
+.panel[data-panel-id="tco"] {
+  border: 1px solid var(--line);
+  border-left-width: 3.5px;
+  box-shadow: var(--shadow);
+}
+
+.panel[data-panel-id="clock"] { border-left-color: rgba(180, 195, 188, 0.65); }
+.panel[data-panel-id="weather"] { border-left-color: #4a9fd8; }
+.panel[data-panel-id="holiday"] { border-left-color: #d4a15a; }
+.panel[data-panel-id="bus"] { border-left-color: #e07070; }
+.panel[data-panel-id="mtr"] { border-left-color: #45b06c; }
+.panel[data-panel-id="gmb"] { border-left-color: #1f8a4c; }
+.panel[data-panel-id="citybus"] { border-left-color: #e08a2c; }
+.panel[data-panel-id="parking"] { border-left-color: #1aa3a8; }
+.panel[data-panel-id="radio"] { border-left-color: #9b7ed9; }
+.panel[data-panel-id="traffic"] { border-left-color: #e0a060; }
+.panel[data-panel-id="tco"] { border-left-color: #5aa7d6; }
+
+.home-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+}
+
+.home-empty p {
+  margin: 0;
+}
+
+.home-empty-btn {
+  appearance: none;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 0.7rem;
+  padding: 0.4rem 0.8rem;
+  min-height: 36px;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-empty-btn:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+}
+
+.skel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0.2rem 0;
+}
+
+.skel-line {
+  display: block;
+  height: 0.85rem;
+  width: 78%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+
+.skel-line.is-short {
+  width: 46%;
+}
+
+@keyframes skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-line {
+    animation: none;
+  }
+}
+
+@media (min-width: 900px) {
+  #app {
+    max-width: 66rem;
+    padding-inline: 1.5rem;
+  }
+
+  .panel-stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+  }
+}
+
+:root[data-theme="light"] .morning-chip,
+:root[data-theme="light"] .panel-collapse-btn {
+  background: rgba(18, 34, 26, 0.04);
+}
+
+:root[data-theme="light"] .home-empty-btn {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .skel-line {
+  background: linear-gradient(
+    90deg,
+    rgba(18, 34, 26, 0.06) 25%,
+    rgba(18, 34, 26, 0.13) 50%,
+    rgba(18, 34, 26, 0.06) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* === Arcade Hero & JP 日文特訓 Upgrade === */
+.arcade-hero {
+  width: 100%;
+  margin-bottom: 0.95rem;
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background-image: linear-gradient(145deg, rgba(var(--accent-rgb), 0.16), transparent 65%);
+}
+
+.arcade-hero-title {
+  font-size: 1.25rem;
+}
+
+.arcade-soon.is-live {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--ink);
+}
+
+.arcade-hero-cta {
+  display: inline-block;
+  margin-top: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.arcade-section-h {
+  margin: 0.4rem 0 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+
+.arcade-card.is-soon {
+  opacity: 0.72;
+}
+
+.jp-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0 0 0.55rem;
+}
+
+.jp-stat-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+}
+
+.jp-seg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.55rem;
+}
+
+.jp-seg-label {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  margin-right: 0.15rem;
+}
+
+.jp-seg-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.3rem 0.72rem;
+  min-height: 34px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.jp-seg-btn[aria-pressed="true"] {
+  border-color: rgba(var(--accent-rgb), 0.65);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.jp-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin: 0 0 0.45rem;
+}
+
+.jp-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.22s ease;
+}
+
+.jp-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.jp-streak {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-warm);
+}
+
+.jp-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  position: relative;
+}
+
+.jp-choice-key {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.32rem;
+  flex-shrink: 0;
+}
+
+.jp-choice-text {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .jp-choice-key {
+    display: none;
+  }
+}
+
+.jp-teach-flow {
+  padding-bottom: 0.5rem;
+}
+
+.jp-kana-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.jp-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.jp-clear-book {
+  margin: 0;
+  min-height: 34px;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.jp-review-item,
+.jp-miss-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  margin-bottom: 0.35rem;
+}
+
+.jp-review-item .jp-review-row,
+.jp-miss-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.jp-miss-badge {
+  font-size: 0.72rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(224, 122, 104, 0.18);
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.jp-mini-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  min-width: 34px;
+  min-height: 34px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.jp-mini-btn:hover {
+  color: var(--ink);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.jp-miss-box {
+  margin: 0.6rem 0 0.75rem;
+}
+
+.jp-retry-miss {
+  margin-bottom: 0.55rem;
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+:root[data-theme="light"] .jp-stat-pill,
+:root[data-theme="light"] .jp-seg-btn,
+:root[data-theme="light"] .jp-review-item,
+:root[data-theme="light"] .jp-miss-item,
+:root[data-theme="light"] .jp-mini-btn {
+  background: rgba(18, 34, 26, 0.04);
+}
+
+:root[data-theme="light"] .jp-progress {
+  background: rgba(18, 34, 26, 0.12);
+}
+
+:root[data-theme="light"] .jp-seg-btn[aria-pressed="true"] {
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--ink);
+}

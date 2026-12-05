@@ -74,6 +74,8 @@ import {
 } from "../src/kmbApi.js";
 import { sharedNoticeTime, noticesForPins, homeNoticeHtml } from "../src/traffic.js";
 import { vacancyStatus, regionOfPark } from "../src/parking.js";
+import { loadCollapsedPanels, saveCollapsedPanels } from "../src/panelOrder.js";
+import { loadJpStats, recordJpRound, getJpSummary, makeVocabRound } from "../src/jpQuiz.js";
 import proxyWorker from "../workers/proxy.js";
 
 test.beforeEach(() => {
@@ -344,4 +346,42 @@ test("worker proxy validates query parameters (400) and rejects unknown paths (4
     new Request("https://proxy.example/api/bus/eta?stopId=0123456789ABCDEF&route=1A&serviceType=abc")
   );
   assert.equal(badSvc.status, 400);
+});
+
+test("panelOrder collapse store persists only valid panel ids", () => {
+  assert.deepEqual(loadCollapsedPanels(), {});
+  saveCollapsedPanels({ weather: true, radio: true, unknown: true, bus: false });
+  assert.deepEqual(loadCollapsedPanels(), { weather: true, radio: true });
+});
+
+test("jpQuiz stats track streak/best and vocab modes never leak romaji into choices", () => {
+  const day1 = new Date("2026-12-05T10:00:00Z");
+  const day2 = new Date("2026-12-06T10:00:00Z");
+
+  assert.equal(loadJpStats(day1).todayCount, 0);
+  const r1 = recordJpRound({ levelKey: "lv1-kata", correct: 8, total: 10 }, day1);
+  assert.equal(r1.isNewBest, true);
+  assert.equal(r1.stats.todayCount, 10);
+  assert.equal(r1.stats.streakDays, 1);
+
+  const r2 = recordJpRound({ levelKey: "lv1-kata", correct: 9, total: 10 }, day2);
+  assert.equal(r2.isNewBest, true);
+  assert.equal(r2.stats.streakDays, 2);
+  assert.equal(r2.stats.bestByLevel["lv1-kata"], 9);
+  assert.equal(getJpSummary(day2).todayCount, 10);
+
+  for (const mode of ["std", "kana", "reading"]) {
+    const qs = makeVocabRound(undefined, mode, 10);
+    assert.equal(qs.length, 10);
+    for (const q of qs) {
+      assert.equal(q.choices.length, 4);
+      for (const c of q.choices) {
+        assert.equal(/[A-Za-z]/.test(c), false);
+      }
+      if (mode === "reading") {
+        assert.equal(/（/.test(q.prompt), false);
+        assert.equal(/（/.test(q.answer), false);
+      }
+    }
+  }
 });

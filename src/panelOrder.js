@@ -1,5 +1,6 @@
-/** Device-local panel order. Never synced across devices. */
+/** Device-local panel order & collapse state. Never synced across devices. */
 export const PANEL_ORDER_KEY = "my-helper.panel-order.v1";
+export const PANEL_COLLAPSED_KEY = "my-helper.panel-collapsed.v1";
 
 export const DEFAULT_PANEL_ORDER = [
   "clock",
@@ -17,6 +18,35 @@ export const DEFAULT_PANEL_ORDER = [
 const EDGE_ZONE = 72;
 /** Max scroll speed (px per frame ~60fps). */
 const MAX_SCROLL_SPEED = 28;
+
+export function loadCollapsedPanels() {
+  try {
+    const raw = localStorage.getItem(PANEL_COLLAPSED_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out = {};
+    for (const id of DEFAULT_PANEL_ORDER) {
+      if (parsed[id] === true) out[id] = true;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCollapsedPanels(map) {
+  const out = {};
+  for (const id of DEFAULT_PANEL_ORDER) {
+    if (map?.[id] === true) out[id] = true;
+  }
+  try {
+    localStorage.setItem(PANEL_COLLAPSED_KEY, JSON.stringify(out));
+  } catch {
+    /* private mode / quota */
+  }
+  return out;
+}
 
 export function loadPanelOrder() {
   try {
@@ -50,13 +80,15 @@ export function savePanelOrder(order) {
 }
 
 /**
- * Pointer-based reorder (phone-friendly). Drag via handle only.
+ * Pointer-based reorder (phone & desktop grid friendly). Drag via handle only.
  * Near top/bottom of viewport, auto-scrolls the page during drag.
  */
 export function enablePanelReorder(stackEl, { onReorder } = {}) {
   let dragging = null;
+  let offsetX = 0;
   let offsetY = 0;
   let placeholder = null;
+  let lastClientX = 0;
   let lastClientY = 0;
   let scrollRaf = 0;
 
@@ -73,28 +105,40 @@ export function enablePanelReorder(stackEl, { onReorder } = {}) {
 
   const readOrder = () => panels().map((el) => el.dataset.panelId);
 
-  const movePlaceholder = (clientY) => {
+  const movePlaceholder = (clientX, clientY) => {
     const others = [...stackEl.children].filter(
-      (el) => el !== dragging && el !== placeholder && el.matches?.("[data-panel-id]")
+      (el) => el !== dragging && el !== placeholder && !el.hidden && el.matches?.("[data-panel-id]")
     );
+    const isGrid = window.getComputedStyle(stackEl).display === "grid";
     let inserted = false;
     for (const el of others) {
       const rect = el.getBoundingClientRect();
-      if (clientY < rect.top + rect.height / 2) {
-        stackEl.insertBefore(placeholder, el);
-        inserted = true;
-        break;
+      if (!isGrid) {
+        if (clientY < rect.top + rect.height / 2) {
+          stackEl.insertBefore(placeholder, el);
+          inserted = true;
+          break;
+        }
+      } else {
+        const sameRow = clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
+        if (clientY < rect.top - 12 || (sameRow && clientX < rect.left + rect.width / 2)) {
+          stackEl.insertBefore(placeholder, el);
+          inserted = true;
+          break;
+        }
       }
     }
     if (!inserted) stackEl.appendChild(placeholder);
   };
 
-  const positionDragging = (clientY) => {
+  const positionDragging = (clientX, clientY) => {
     if (!dragging) return;
-    const top = clientY - offsetY;
-    dragging.style.top = `${top}px`;
+    dragging.style.top = `${clientY - offsetY}px`;
+    if (window.getComputedStyle(stackEl).display === "grid") {
+      dragging.style.left = `${clientX - offsetX}px`;
+    }
     dragging.style.transform = "none";
-    movePlaceholder(clientY);
+    movePlaceholder(clientX, clientY);
   };
 
   const edgeScrollSpeed = (clientY) => {
@@ -125,9 +169,8 @@ export function enablePanelReorder(stackEl, { onReorder } = {}) {
       const before = window.scrollY || window.pageYOffset || 0;
       window.scrollBy(0, speed);
       const after = window.scrollY || window.pageYOffset || 0;
-      // Keep floating card under finger while page scrolls
       if (after !== before) {
-        positionDragging(lastClientY);
+        positionDragging(lastClientX, lastClientY);
       }
     }
     if (dragging) {
@@ -142,10 +185,8 @@ export function enablePanelReorder(stackEl, { onReorder } = {}) {
   };
 
   const onPointerDown = (e) => {
-    // Drag ONLY from ⋮⋮ handle — scrolling ETA / panel body must not reorder
     const handle = e.target.closest("[data-drag-handle]");
     if (!handle || !stackEl.contains(handle)) return;
-    // Ignore if the event originated inside interactive transit content
     if (e.target.closest(".eta-card, .fav-chip-row, .eta-list, .route-option-list")) return;
     const panel = handle.closest("[data-panel-id]");
     if (!panel) return;
@@ -154,7 +195,9 @@ export function enablePanelReorder(stackEl, { onReorder } = {}) {
 
     dragging = panel;
     const rect = panel.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
     offsetY = e.clientY - rect.top;
+    lastClientX = e.clientX;
     lastClientY = e.clientY;
 
     placeholder = document.createElement("div");
@@ -178,8 +221,9 @@ export function enablePanelReorder(stackEl, { onReorder } = {}) {
 
   const onPointerMove = (e) => {
     if (!dragging || !placeholder) return;
+    lastClientX = e.clientX;
     lastClientY = e.clientY;
-    positionDragging(e.clientY);
+    positionDragging(e.clientX, e.clientY);
     startAutoScroll();
   };
 

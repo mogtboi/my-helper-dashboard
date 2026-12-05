@@ -122,7 +122,7 @@ async function loadParks(force = false) {
   return { ok: true, parks: rows, message: "" };
 }
 
-export function createParking(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
+export function createParking(root, { mode = "hub", actionsEl = null, onStatus, onOpenHub = null } = {}) {
   const state = { region: "all", query: "", rows: [], error: "", loading: false, showEmpty: false };
   let pins = loadPins("parking");
   let lastHomeParks = null;
@@ -154,7 +154,10 @@ export function createParking(root, { mode = "hub", actionsEl = null, onStatus }
 
   const paintHome = (parks, message) => {
     if (!pins.length) {
-      root.innerHTML = `<p class="muted">未有釘選。去交通總覽揀停車場之後釘低。</p>`;
+      root.innerHTML = `<div class="home-empty">
+        <p class="muted">未有釘選停車場。</p>
+        ${onOpenHub ? `<button type="button" class="home-empty-btn" data-open-hub>去交通總覽新增 →</button>` : ""}
+      </div>`;
       return;
     }
     if (message && !parks?.length) {
@@ -165,14 +168,18 @@ export function createParking(root, { mode = "hub", actionsEl = null, onStatus }
     const cards = pins
       .map((pin) => {
         const live = byId.get(String(pin.id));
-        const spaces = live ? spaceText(live) : parks?.length ? "暫無數據" : "載入車位…";
+        const body = live
+          ? `<p>${escapeHtml(spaceText(live))}</p>`
+          : parks?.length
+            ? `<p class="muted">暫無數據</p>`
+            : `<div class="skel-row"><span class="skel-line is-short"></span></div>`;
         const id = String(pin.id);
         return `<article class="transit-pin">
           <div class="transit-pin-head">
             <h3>${escapeHtml(pin.name || "")}</h3>
             <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.name || "")}">✕</button>
           </div>
-          <p>${escapeHtml(spaces)}</p>
+          ${body}
         </article>`;
       })
       .join("");
@@ -311,6 +318,10 @@ export function createParking(root, { mode = "hub", actionsEl = null, onStatus }
       state.region = region.dataset.parkRegion || "all";
       if (!state.rows.length && !state.loading) search();
       else paint();
+      return;
+    }
+    if (e.target.closest("[data-open-hub]")) {
+      onOpenHub?.();
       return;
     }
     const unpinBtn = e.target.closest("[data-home-unpin]");

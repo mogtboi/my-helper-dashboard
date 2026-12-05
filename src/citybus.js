@@ -113,7 +113,7 @@ function routeDestForDir(match, dirCode) {
   return dirCode === "I" ? String(match.orig_tc || "") : String(match.dest_tc || "");
 }
 
-export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
+export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, onOpenHub = null } = {}) {
   const state = {
     query: "",
     matches: [],
@@ -157,7 +157,10 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus }
 
   const paintHome = () => {
     if (!pins.length) {
-      root.innerHTML = `<p class="muted">未有釘選。去交通總覽搜尋城巴之後釘低。</p>`;
+      root.innerHTML = `<div class="home-empty">
+        <p class="muted">未有釘選城巴路線。</p>
+        ${onOpenHub ? `<button type="button" class="home-empty-btn" data-open-hub>去交通總覽新增 →</button>` : ""}
+      </div>`;
       return;
     }
     root.innerHTML = pins
@@ -165,7 +168,7 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus }
         const pack = homeEtas[pinKey(pin)];
         const dest = String(pack?.rows?.[0]?.dest_tc || pin.dest || "").trim();
         const body = !pack
-          ? `<li class="muted">載入到站…</li>`
+          ? `<li class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></li>`
           : pack.message
             ? `<li>${escapeHtml(pack.message)}</li>`
             : pack.rows.length
@@ -350,6 +353,10 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus }
   };
 
   root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-hub]")) {
+      onOpenHub?.();
+      return;
+    }
     const unpinBtn = e.target.closest("[data-home-unpin]");
     if (unpinBtn) {
       const id = unpinBtn.dataset.homeUnpin || "";

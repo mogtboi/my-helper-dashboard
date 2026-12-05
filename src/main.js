@@ -18,8 +18,11 @@ import { createAppSettings, openWeatherPlacePicker } from "./appSettings.js";
 import {
   loadPanelOrder,
   savePanelOrder,
+  loadCollapsedPanels,
+  saveCollapsedPanels,
   enablePanelReorder,
 } from "./panelOrder.js";
+import { escapeHtml } from "./escapeHtml.js";
 import {
   loadModuleEnabled,
   loadAppearance,
@@ -38,8 +41,9 @@ const panelShell = (id, titleId, titleText, bodyId, extraClass = "", actionsId =
       <button type="button" class="drag-handle" data-drag-handle aria-label="拖曳調整${titleText}位置" title="上下拖曳排序">⋮⋮</button>
       <h2 id="${titleId}">${titleText}</h2>
       ${actionsId ? `<div class="panel-head-actions" id="${actionsId}"></div>` : ""}
+      <button type="button" class="panel-collapse-btn" data-panel-collapse="${id}" aria-expanded="true" aria-label="摺疊或展開${titleText}" title="摺疊／展開">▾</button>
     </div>
-    <div id="${bodyId}"></div>
+    <div id="${bodyId}" class="panel-body"></div>
   </section>
 `;
 
@@ -54,19 +58,21 @@ app.innerHTML = `
   </header>
 
   <div id="view-home" class="app-view">
-    <p id="morning-line" class="morning-line" aria-live="polite">載入摘要…</p>
+    <div id="morning-line" class="morning-line" aria-live="polite"><span class="skel-line is-short"></span></div>
     <div id="home-traffic" class="home-traffic" hidden></div>
-    <p class="reorder-hint muted">⋮⋮ 可拖曳排序（只存呢部機）</p>
 
     <div id="panel-stack" class="panel-stack">
       <section class="panel panel-clock" data-panel-id="clock" aria-label="時鐘">
         <div class="panel-head">
           <button type="button" class="drag-handle" data-drag-handle aria-label="拖曳調整時鐘位置" title="上下拖曳排序">⋮⋮</button>
           <h2 class="panel-head-label">時鐘</h2>
+          <button type="button" class="panel-collapse-btn" data-panel-collapse="clock" aria-expanded="true" aria-label="摺疊或展開時鐘" title="摺疊／展開">▾</button>
         </div>
-        <div class="hero-clock">
-          <div class="clock-time" id="clock-time">--:--</div>
-          <div class="clock-date" id="clock-date">—</div>
+        <div class="panel-body">
+          <div class="hero-clock">
+            <div class="clock-time" id="clock-time">--:--</div>
+            <div class="clock-date" id="clock-date">—</div>
+          </div>
         </div>
       </section>
 
@@ -149,8 +155,19 @@ applyAppearance(appearance);
 
 const netStatus = document.querySelector("#net-status");
 const brandSub = document.querySelector("#brand-sub");
+let netFadeTimer = 0;
 const setNet = (text) => {
-  netStatus.textContent = text;
+  const msg = String(text || "");
+  netStatus.textContent = msg;
+  const urgent = /離線|失敗|暫未|錯誤/.test(msg);
+  netStatus.classList.toggle("is-warn", urgent);
+  netStatus.classList.remove("is-quiet");
+  window.clearTimeout(netFadeTimer);
+  if (!urgent && msg) {
+    netFadeTimer = window.setTimeout(() => {
+      netStatus.classList.add("is-quiet");
+    }, 3500);
+  }
 };
 
 const viewHome = document.querySelector("#view-home");
@@ -212,6 +229,33 @@ const showView = (name, { syncHash = true, push = false } = {}) => {
   }
 };
 
+let collapsedPanels = loadCollapsedPanels();
+
+const applyCollapsed = () => {
+  stack.querySelectorAll("[data-panel-id]").forEach((el) => {
+    const id = el.dataset.panelId;
+    const isCollapsed = collapsedPanels[id] === true;
+    el.classList.toggle("is-collapsed", isCollapsed);
+    const btn = el.querySelector("[data-panel-collapse]");
+    if (btn) {
+      btn.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+      btn.textContent = isCollapsed ? "▸" : "▾";
+    }
+  });
+};
+
+stack.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-panel-collapse]");
+  if (!btn || !stack.contains(btn)) return;
+  const id = btn.dataset.panelCollapse;
+  if (!id) return;
+  collapsedPanels = saveCollapsedPanels({
+    ...collapsedPanels,
+    [id]: !collapsedPanels[id],
+  });
+  applyCollapsed();
+});
+
 const applyVisibility = () => {
   stack.querySelectorAll("[data-panel-id]").forEach((el) => {
     const id = el.dataset.panelId;
@@ -225,6 +269,7 @@ const reorder = enablePanelReorder(stack, {
 reorder.applyOrder(loadPanelOrder());
 savePanelOrder(loadPanelOrder());
 applyVisibility();
+applyCollapsed();
 
 startClock({
   timeEl: document.querySelector("#clock-time"),
@@ -245,20 +290,48 @@ const updateWeatherTitle = (place) => {
   weatherTitle.textContent = label ? `天氣 · ${label}` : "天氣";
 };
 
+const morningLineEl = document.querySelector("#morning-line");
+morningLineEl?.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-jump-panel]");
+  if (!chip) return;
+  const id = chip.dataset.jumpPanel;
+  const panel = stack.querySelector(`[data-panel-id="${id}"]`);
+  if (!panel || panel.hidden) return;
+  if (collapsedPanels[id]) {
+    collapsedPanels = saveCollapsedPanels({ ...collapsedPanels, [id]: false });
+    applyCollapsed();
+  }
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
 const paintMorning = () => {
-  const line = document.querySelector("#morning-line");
-  if (!line) return;
+  if (!morningLineEl) return;
   const w = weather.getDigest();
   const h = holiday.getDigest();
-  const etas = [bus.getSoonest(), mtr.getSoonest()].filter((row) => row && Number.isFinite(row.mins));
+  const busSoon = bus.getSoonest();
+  const mtrSoon = mtr.getSoonest();
+  const etas = [
+    busSoon && Number.isFinite(busSoon.mins) ? { ...busSoon, target: "bus" } : null,
+    mtrSoon && Number.isFinite(mtrSoon.mins) ? { ...mtrSoon, target: "mtr" } : null,
+  ].filter(Boolean);
   etas.sort((a, b) => a.mins - b.mins);
-  const bits = [];
+  const chips = [];
   if (w && (w.temp != null || w.warning)) {
-    bits.push([w.temp != null ? `${w.temp}°` : "", w.warning || ""].filter(Boolean).join(" "));
+    const text = [w.temp != null ? `${w.temp}°` : "", w.warning || ""].filter(Boolean).join(" ");
+    if (text) chips.push({ target: "weather", text });
   }
-  if (h?.text) bits.push(h.text);
-  if (etas[0]?.text) bits.push(etas[0].text);
-  line.textContent = bits.join(" · ") || "載入摘要…";
+  if (h?.text) chips.push({ target: "holiday", text: h.text });
+  if (etas[0]?.text) chips.push({ target: etas[0].target, text: etas[0].text });
+  if (!chips.length) {
+    morningLineEl.innerHTML = `<span class="skel-line is-short"></span>`;
+    return;
+  }
+  morningLineEl.innerHTML = chips
+    .map(
+      (c) =>
+        `<button type="button" class="morning-chip" data-jump-panel="${escapeHtml(c.target)}">${escapeHtml(c.text)}</button>`
+    )
+    .join("");
 };
 
 const weather = createWeather(document.querySelector("#weather-root"), config.weather, {
@@ -368,20 +441,28 @@ const refreshEnabledHome = (next = moduleEnabled) => {
   if (next.parking !== false) parkingHome.refresh();
 };
 
+const openTransitMode = (modeId) => {
+  activateView("transit", { push: true });
+  transitHub.openMode(modeId);
+};
+
 const gmbHome = createGmb(document.querySelector("#gmb-root"), {
   mode: "home",
   actionsEl: document.querySelector("#gmb-actions"),
   onStatus: setNet,
+  onOpenHub: () => openTransitMode("gmb"),
 });
 const citybusHome = createCitybus(document.querySelector("#citybus-root"), {
   mode: "home",
   actionsEl: document.querySelector("#citybus-actions"),
   onStatus: setNet,
+  onOpenHub: () => openTransitMode("citybus"),
 });
 const parkingHome = createParking(document.querySelector("#parking-root"), {
   mode: "home",
   actionsEl: document.querySelector("#parking-actions"),
   onStatus: setNet,
+  onOpenHub: () => openTransitMode("parking"),
 });
 const fxPage = createFxPage(document.querySelector("#fx-root"));
 const transitHub = createTransitHub(document.querySelector("#transit-hub-root"), {
@@ -513,7 +594,9 @@ const drawer = createDrawer({
     appearance = loadAppearance();
     applyAppearance(appearance);
     reorder.applyOrder(loadPanelOrder());
+    collapsedPanels = loadCollapsedPanels();
     applyVisibility();
+    applyCollapsed();
     transitHub.refreshToggles();
 
     const nextPlace = loadWeatherPlace();
