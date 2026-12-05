@@ -40,11 +40,16 @@ export const FONT_STEPS = [
   { id: "xl", label: "特大", scale: 1.25 },
 ];
 
+export const THEME_OPTIONS = [
+  { id: "dark", label: "深色" },
+  { id: "light", label: "淺色" },
+];
+
 export const ACCENT_OPTIONS = [
-  { id: "mint", label: "薄荷", value: "#5fbf95" },
-  { id: "sky", label: "天空", value: "#5aa7d6" },
-  { id: "amber", label: "琥珀", value: "#d4a15a" },
-  { id: "rose", label: "玫瑰", value: "#d6788c" },
+  { id: "mint", label: "薄荷", value: "#5fbf95", lightValue: "#1d855b" },
+  { id: "sky", label: "天空", value: "#5aa7d6", lightValue: "#1b6ca3" },
+  { id: "amber", label: "琥珀", value: "#d4a15a", lightValue: "#a66814" },
+  { id: "rose", label: "玫瑰", value: "#d6788c", lightValue: "#b33f59" },
 ];
 
 function isValidEnabled(obj) {
@@ -72,21 +77,26 @@ export function loadModuleEnabled() {
 
 export function saveModuleEnabled(enabled) {
   const next = { ...DEFAULT_ENABLED, ...enabled };
-  localStorage.setItem(MODULE_PREFS_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(MODULE_PREFS_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   return next;
 }
 
 export function loadAppearance() {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
-    if (!raw) return { font: "md", accent: "mint" };
+    if (!raw) return { font: "md", accent: "mint", theme: "dark" };
     const parsed = JSON.parse(raw);
     return {
       font: FONT_STEPS.some((f) => f.id === parsed.font) ? parsed.font : "md",
       accent: ACCENT_OPTIONS.some((a) => a.id === parsed.accent) ? parsed.accent : "mint",
+      theme: parsed.theme === "light" ? "light" : "dark",
     };
   } catch {
-    return { font: "md", accent: "mint" };
+    return { font: "md", accent: "mint", theme: "dark" };
   }
 }
 
@@ -94,20 +104,35 @@ export function saveAppearance(appearance) {
   const next = {
     font: appearance.font || "md",
     accent: appearance.accent || "mint",
+    theme: appearance.theme === "light" ? "light" : "dark",
   };
-  localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   return next;
 }
 
 export function applyAppearance(appearance) {
-  const font = FONT_STEPS.find((f) => f.id === appearance.font) || FONT_STEPS[1];
-  const accent = ACCENT_OPTIONS.find((a) => a.id === appearance.accent) || ACCENT_OPTIONS[0];
-  const rgb = hexToRgbTriplet(accent.value);
-  document.documentElement.style.setProperty("--font-scale", String(font.scale));
-  document.documentElement.style.setProperty("--accent", accent.value);
-  document.documentElement.style.setProperty("--accent-rgb", rgb);
-  document.documentElement.dataset.font = font.id;
-  document.documentElement.dataset.accent = accent.id;
+  if (typeof document === "undefined") return;
+  const font = FONT_STEPS.find((f) => f.id === appearance?.font) || FONT_STEPS[1];
+  const accent = ACCENT_OPTIONS.find((a) => a.id === appearance?.accent) || ACCENT_OPTIONS[0];
+  const theme = appearance?.theme === "light" ? "light" : "dark";
+  const accentHex = theme === "light" ? accent.lightValue || accent.value : accent.value;
+  const rgb = hexToRgbTriplet(accentHex);
+  const rootEl = document.documentElement;
+  rootEl.style.setProperty("--font-scale", String(font.scale));
+  rootEl.style.setProperty("--accent", accentHex);
+  rootEl.style.setProperty("--accent-rgb", rgb);
+  rootEl.dataset.font = font.id;
+  rootEl.dataset.accent = accent.id;
+  rootEl.dataset.theme = theme;
+  rootEl.style.colorScheme = theme;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", theme === "light" ? "#eef2f0" : "#0c0e10");
+  }
 }
 
 function hexToRgbTriplet(hex) {

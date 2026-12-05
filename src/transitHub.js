@@ -50,7 +50,7 @@ export function createTransitHub(root, options = {}) {
 
   const showPanel = () => {
     for (const mode of MODES) {
-      const panel = root.querySelector(`#hub-${mode.id}`);
+      const panel = root.querySelector(`[data-hub-panel="${mode.id}"]`);
       if (panel) panel.hidden = mode.id !== active;
     }
     paintModes();
@@ -74,30 +74,33 @@ export function createTransitHub(root, options = {}) {
     root.innerHTML = `
       <p class="muted transit-intro">揀一個交通工具，下面先顯示嗰個搜尋。右邊按鈕只切換主頁卡。</p>
       <div id="transit-modes" class="transit-modes"></div>
-      <div id="hub-bus" class="transit-panel"></div>
-      <div id="hub-mtr" class="transit-panel" hidden></div>
-      <div id="hub-gmb" class="transit-panel" hidden></div>
-      <div id="hub-citybus" class="transit-panel" hidden></div>
-      <div id="hub-parking" class="transit-panel" hidden></div>
+      <div data-hub-panel="bus" class="transit-panel"></div>
+      <div data-hub-panel="mtr" class="transit-panel" hidden></div>
+      <div data-hub-panel="gmb" class="transit-panel" hidden></div>
+      <div data-hub-panel="citybus" class="transit-panel" hidden></div>
+      <div data-hub-panel="parking" class="transit-panel" hidden></div>
     `;
+    const busPanel = root.querySelector('[data-hub-panel="bus"]');
     const busActions = document.createElement("div");
     busActions.className = "transit-hub-actions";
-    root.querySelector("#hub-bus").append(busActions);
+    busPanel.append(busActions);
     const busBody = document.createElement("div");
-    root.querySelector("#hub-bus").append(busBody);
+    busPanel.append(busBody);
     bus = createBus(busBody, null, {
       onStatus,
       actionsEl: busActions,
       onSelectionPersist: (next) => onBusSelection?.(next),
+      idPrefix: "hub-bus",
     });
-    mtr = createMtr(root.querySelector("#hub-mtr"), null, {
+    mtr = createMtr(root.querySelector('[data-hub-panel="mtr"]'), null, {
       onStatus,
       onOpenSettings: () => onOpenMtrSettings?.(),
       onSelectionChange: (next) => onMtrSelection?.(next),
+      idPrefix: "hub-mtr",
     });
-    gmb = createGmb(root.querySelector("#hub-gmb"), { mode: "hub", onStatus });
-    citybus = createCitybus(root.querySelector("#hub-citybus"), { mode: "hub", onStatus });
-    parking = createParking(root.querySelector("#hub-parking"), { mode: "hub", onStatus });
+    gmb = createGmb(root.querySelector('[data-hub-panel="gmb"]'), { mode: "hub", onStatus });
+    citybus = createCitybus(root.querySelector('[data-hub-panel="citybus"]'), { mode: "hub", onStatus });
+    parking = createParking(root.querySelector('[data-hub-panel="parking"]'), { mode: "hub", onStatus });
     showPanel();
   };
 

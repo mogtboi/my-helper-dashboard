@@ -5,6 +5,7 @@ import {
   catalogById,
 } from "./mtrStore.js";
 import { MTR_LINES, lineByCode, stationOnLine } from "./mtrLines.js";
+import { escapeHtml } from "./escapeHtml.js";
 
 /**
  * Unified settings sheet: weather region, bus routes, MTR stations.
@@ -18,6 +19,20 @@ export function createAppSettings({
   setMtrSelection,
   onMtrChange,
 }) {
+  const closeSheet = () => {
+    document.body.classList.remove("sheet-open");
+    overlayRoot.hidden = true;
+    overlayRoot.innerHTML = "";
+  };
+
+  overlayRoot.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) closeSheet();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !overlayRoot.hidden) closeSheet();
+  });
+
   const open = (focus = "weather") => {
     if (focus === "bus") focus = "weather";
     document.body.classList.add("sheet-open");
@@ -50,7 +65,7 @@ export function createAppSettings({
           <h3 class="settings-sub">已選港鐵站</h3>
           <ul class="settings-list" id="mtr-current"></ul>
           <div class="settings-actions-row">
-            <button type="button" class="ghost-btn" id="mtr-reset">恢復預設（大埔墟／太和）</button>
+            <button type="button" class="ghost-btn" id="mtr-reset">清空已選港鐵站</button>
           </div>
           <h3 class="settings-sub">加入車站</h3>
           <p class="muted">先揀綫，再揀要加入嘅車站（同主畫面一樣）</p>
@@ -60,11 +75,6 @@ export function createAppSettings({
       </div>
     `;
 
-    const closeSheet = () => {
-      document.body.classList.remove("sheet-open");
-      overlayRoot.hidden = true;
-      overlayRoot.innerHTML = "";
-    };
     const sheet = overlayRoot.querySelector(".settings-sheet");
 
     sheet.querySelector(".settings-tabs").addEventListener("click", (e) => {
@@ -77,10 +87,6 @@ export function createAppSettings({
       sheet.querySelectorAll("[data-panel-body]").forEach((p) => {
         p.hidden = p.getAttribute("data-panel-body") !== id;
       });
-    });
-
-    overlayRoot.addEventListener("click", (e) => {
-      if (e.target.closest("[data-close]")) closeSheet();
     });
 
     // —— Weather ——
@@ -122,10 +128,10 @@ export function createAppSettings({
           (s) => `
         <li class="settings-item">
           <div>
-            <strong>${s.nameTc}</strong>
-            <div class="muted">${s.lineTc || s.line}</div>
+            <strong>${escapeHtml(s.nameTc)}</strong>
+            <div class="muted">${escapeHtml(s.lineTc || s.line)}</div>
           </div>
-          <button type="button" class="ghost-btn danger" data-mtr-remove="${s.id}">移除</button>
+          <button type="button" class="ghost-btn danger" data-mtr-remove="${escapeHtml(s.id)}">移除</button>
         </li>`
         )
         .join("");
@@ -142,7 +148,9 @@ export function createAppSettings({
       saveMtrSelection(sel);
       setMtrSelection(sel);
       onMtrChange(sel);
-      closeSheet();
+      renderMtrCurrent();
+      paintMtrAddWizard();
+      mtrStatus.textContent = `已加入：${meta.nameTc}（只影響呢部機）`;
     };
 
     const paintMtrAddWizard = () => {
@@ -237,7 +245,7 @@ export function createAppSettings({
       renderMtrCurrent();
       addLineCode = null;
       paintMtrAddWizard();
-      mtrStatus.textContent = "已恢復預設港鐵站（只影響呢部機）";
+      mtrStatus.textContent = "已清空已選港鐵站（只影響呢部機）";
     });
 
     mtrCurrent.addEventListener("click", (e) => {

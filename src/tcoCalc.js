@@ -111,31 +111,55 @@ export function calcCorpTaxSavings({
 }
 
 /**
- * Mode A opportunity portfolio: invest (車價 − 首期), monthly cashflow.
- * Each month: balance += balance * (annualReturn/12), then subtract monthlyPayment
- * while the loan is outstanding. Do NOT multiply whole principal by (1+r)^N.
+ * Remaining loan payoff after `paidMonths` payments.
+ * APR uses exact amortizing schedule; FLAT uses HK Rule of 78 early settlement.
  */
-export function simulateMonthlyLoanOpportunity({
-  principal,
-  monthlyPayment,
+export function calcRemainingLoan(principal, ratePct, years, rateType, paidMonths) {
+  const P = Math.max(0, principal);
+  const totalMonths = Math.max(1, years) * 12;
+  const m = Math.min(totalMonths, Math.max(0, paidMonths));
+  if (P === 0 || m >= totalMonths) return 0;
+  if (m === 0) return P;
+  if (rateType === "APR") {
+    const i = Math.max(0, ratePct) / 100 / 12;
+    if (i === 0) return P * (1 - m / totalMonths);
+    const fN = (1 + i) ** totalMonths;
+    const fM = (1 + i) ** m;
+    return Math.max(0, (P * (fN - fM)) / (fN - 1));
+  }
+  const { monthly, totalInterest } = calcFlatLoan(P, ratePct, years);
+  const rem = totalMonths - m;
+  const rebate = totalInterest * ((rem * (rem + 1)) / (totalMonths * (totalMonths + 1)));
+  return Math.max(0, monthly * rem - rebate);
+}
+
+/**
+ * Mode A opportunity portfolio: start with saved upfront downpayment (`down`),
+ * then compound monthly cashflow difference (buy monthly outflow - alt transport).
+ */
+export function simulateCashflowOpportunity({
+  down,
+  loanMonthlyPayment,
   loanMonths,
-  horizonMonths,
+  annualOps,
+  yearlyTaxSaves,
+  altTransportMonthly,
+  horizonYears,
   annualReturnPct,
 }) {
   const r = Math.max(0, annualReturnPct) / 100 / 12;
-  let balance = Math.max(0, principal);
+  const months = Math.max(1, horizonYears) * 12;
+  const payMonths = loanMonthlyPayment > 0 ? Math.max(0, loanMonths) : 0;
+  let balance = Math.max(0, down);
   const yearEnds = [];
-  const months = Math.max(1, horizonMonths);
-  const payMonths = Math.max(0, loanMonths);
 
   for (let m = 1; m <= months; m++) {
-    balance += balance * r;
-    if (m <= payMonths) balance -= monthlyPayment;
+    const y = Math.ceil(m / 12);
+    const loanMonthly = m <= payMonths ? loanMonthlyPayment : 0;
+    const taxSaveMonthly = (yearlyTaxSaves[y - 1] || 0) / 12;
+    const buyMonthlyOut = loanMonthly + annualOps / 12 - taxSaveMonthly;
+    balance = balance * (1 + r) + (buyMonthlyOut - altTransportMonthly);
     if (m % 12 === 0) yearEnds.push(balance);
-  }
-  // If horizon isn't a whole number of years, still expose final
-  if (months % 12 !== 0) {
-    // pad yearEnds only when needed by callers using full years
   }
   return { final: balance, yearEnds };
 }
@@ -171,6 +195,14 @@ export function simulateBuyVsTransport(input) {
   const principal = carPrice - down;
   const loan = calcLoan(principal, loanRatePct, loanYears, loanRateType);
   const resale = calcResale(carPrice, horizon, depRatePct);
+  const loanPayoff = calcRemainingLoan(
+    principal,
+    loanRatePct,
+    loanYears,
+    loanRateType,
+    horizon * 12
+  );
+  const netSaleProceeds = resale - loanPayoff;
 
   const annualEnergy = monthlyKm * costPerKm * 12;
   const annualParking = monthlyParking * 12;
@@ -188,12 +220,15 @@ export function simulateBuyVsTransport(input) {
     powertrain,
   });
 
-  // Opportunity cost: invest financed principal, pay loan from portfolio monthly
-  const opp = simulateMonthlyLoanOpportunity({
-    principal,
-    monthlyPayment: loan.monthly,
+  // Opportunity cost: invest saved downpayment + monthly cashflow difference vs taking transport
+  const opp = simulateCashflowOpportunity({
+    down,
+    loanMonthlyPayment: principal > 0 ? loan.monthly : 0,
     loanMonths: loan.months,
-    horizonMonths: horizon * 12,
+    annualOps,
+    yearlyTaxSaves: tax.yearly,
+    altTransportMonthly,
+    horizonYears: horizon,
     annualReturnPct: invReturnPct,
   });
 
@@ -202,7 +237,7 @@ export function simulateBuyVsTransport(input) {
   let cumTransportCash = 0;
 
   for (let y = 1; y <= horizon; y++) {
-    const loanPay = y <= loanYears ? loan.monthly * 12 : 0;
+    const loanPay = principal > 0 && y <= loanYears ? loan.monthly * 12 : 0;
     const ops = annualOps;
     const taxSave = tax.yearly[y - 1] || 0;
     const buyOut = loanPay + ops - taxSave;
@@ -224,11 +259,11 @@ export function simulateBuyVsTransport(input) {
   }
 
   const investFinal = opp.final;
-  const buyNetTco = cumBuyCash - resale;
+  const buyNetTco = cumBuyCash + loanPayoff - resale;
   const transportTotalSpend = cumTransportCash;
-  // KPI wording: gap > 0 → 搭車+投資較着數
-  // Relative advantage ≈ (transport path holds investFinal) vs buyNetTco after transport spend
-  const gap = buyNetTco - transportTotalSpend + investFinal;
+  const investGain = investFinal - (cumBuyCash - transportTotalSpend);
+  // KPI wording: gap > 0 → 搭車+投資較着數 (equals buyNetTco - transportTotalSpend + investGain)
+  const gap = investFinal - netSaleProceeds;
 
   const totalKm = monthlyKm * 12 * horizon;
   const monthlyAvg = buyNetTco / (horizon * 12);
@@ -240,9 +275,12 @@ export function simulateBuyVsTransport(input) {
     down,
     principal,
     resale,
+    loanPayoff,
+    netSaleProceeds,
     buyNetTco,
     transportTotalSpend,
     investFinal,
+    investGain,
     gap,
     monthlyAvg,
     perKm,
@@ -277,6 +315,7 @@ export function simulateEvVsIce(input) {
     down: ev.down,
     principal: ev.principal,
     resale: ev.resale,
+    loanPayoff: ev.loanPayoff,
     buyNetTco: ev.buyNetTco,
     monthlyAvg: ev.monthlyAvg,
     perKm: ev.perKm,
@@ -284,10 +323,13 @@ export function simulateEvVsIce(input) {
     years: ev.years.map((y, i) => ({
       ...y,
       iceOut: ice.years[i]?.buyOut ?? 0,
-      iceCum: ice.years.slice(0, i + 1).reduce((s, r) => s + r.buyOut, ice.down) - (i === ev.years.length - 1 ? ice.resale : 0),
+      iceCum:
+        ice.years.slice(0, i + 1).reduce((s, r) => s + r.buyOut, ice.down) +
+        (i === ev.years.length - 1 ? ice.loanPayoff - ice.resale : 0),
     })),
     iceBuyNetTco: ice.buyNetTco,
     iceResale: ice.resale,
+    iceLoanPayoff: ice.loanPayoff,
     annualOps: ev.annualOps,
   };
 }
@@ -317,6 +359,13 @@ function simulateBuyOnly(input) {
   const principal = carPrice - down;
   const loan = calcLoan(principal, loanRatePct, loanYears, loanRateType);
   const resale = calcResale(carPrice, horizon, depRatePct);
+  const loanPayoff = calcRemainingLoan(
+    principal,
+    loanRatePct,
+    loanYears,
+    loanRateType,
+    horizon * 12
+  );
   const annualOps =
     monthlyParking * 12 +
     monthlyHourlyTunnel * 12 +
@@ -338,7 +387,7 @@ function simulateBuyOnly(input) {
   const years = [];
   let cum = down;
   for (let y = 1; y <= horizon; y++) {
-    const loanPay = y <= loanYears ? loan.monthly * 12 : 0;
+    const loanPay = principal > 0 && y <= loanYears ? loan.monthly * 12 : 0;
     const taxSave = tax.yearly[y - 1] || 0;
     const buyOut = loanPay + annualOps - taxSave;
     cum += buyOut;
@@ -348,17 +397,18 @@ function simulateBuyOnly(input) {
       ops: annualOps,
       taxSave,
       buyOut,
-      cumNet: cum - (y === horizon ? resale : 0),
+      cumNet: cum + (y === horizon ? loanPayoff - resale : 0),
       resaleIfSold: calcResale(carPrice, y, depRatePct),
     });
   }
-  const buyNetTco = cum - resale;
+  const buyNetTco = cum + loanPayoff - resale;
   const totalKm = monthlyKm * 12 * horizon;
   return {
     loan,
     down,
     principal,
     resale,
+    loanPayoff,
     buyNetTco,
     monthlyAvg: buyNetTco / (horizon * 12),
     perKm: totalKm > 0 ? buyNetTco / totalKm : 0,

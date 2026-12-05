@@ -41,7 +41,11 @@ export function savePanelOrder(order) {
   for (const id of DEFAULT_PANEL_ORDER) {
     if (!cleaned.includes(id)) cleaned.push(id);
   }
-  localStorage.setItem(PANEL_ORDER_KEY, JSON.stringify(cleaned));
+  try {
+    localStorage.setItem(PANEL_ORDER_KEY, JSON.stringify(cleaned));
+  } catch {
+    /* private mode / quota */
+  }
   return cleaned;
 }
 

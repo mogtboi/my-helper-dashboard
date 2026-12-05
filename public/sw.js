@@ -1,5 +1,5 @@
 /* my helper dashboard — static shell cache only. No API caching. */
-const CACHE = "my-helper-shell-v38";
+const CACHE = "my-helper-shell-v39";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -30,12 +30,15 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never cache live weather / bus / mtr / radio CDN
+  // Never cache live weather / bus / mtr / parking / radio CDN
   if (
     url.hostname.includes("weather.gov.hk") ||
+    url.hostname.includes("hko.gov.hk") ||
     url.hostname.includes("etabus.gov.hk") ||
+    url.hostname.includes("etagmb.gov.hk") ||
     url.hostname.includes("rt.data.gov.hk") ||
     url.hostname.includes("dashboard.data.gov.hk") ||
+    url.hostname.includes("api.data.gov.hk") ||
     url.hostname.includes("mtr.com.hk") ||
     url.hostname.includes("data.one.gov.hk") ||
     url.hostname.includes("td.gov.hk") ||
@@ -74,6 +77,14 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((hit) => hit || caches.match("./index.html")))
+      .catch(() =>
+        caches.match(request).then(
+          (hit) =>
+            hit ||
+            (request.mode === "navigate"
+              ? caches.match("./index.html")
+              : new Response("", { status: 504 }))
+        )
+      )
   );
 });

@@ -53,11 +53,19 @@ export function saveWeatherPlace(place) {
   if (!districtById(place)) {
     throw new Error("invalid weather district");
   }
-  localStorage.setItem(WEATHER_PLACE_KEY, JSON.stringify(place));
+  try {
+    localStorage.setItem(WEATHER_PLACE_KEY, JSON.stringify(place));
+  } catch {
+    /* private mode / quota */
+  }
   return place;
 }
 
 export function clearWeatherPlace() {
-  localStorage.removeItem(WEATHER_PLACE_KEY);
-  localStorage.removeItem(LEGACY_PLACE_KEY);
+  try {
+    localStorage.removeItem(WEATHER_PLACE_KEY);
+    localStorage.removeItem(LEGACY_PLACE_KEY);
+  } catch {
+    /* private mode */
+  }
 }

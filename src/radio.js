@@ -1,9 +1,26 @@
 /**
  * Play RTHK HLS with the click that asked for it.
- * Chromium cannot play HLS from a raw m3u8 src. Bundled hls.js (Hls.isSupported)
- * loads the stream; Safari keeps native HLS. audio.play() runs in the click turn.
+ * Chromium cannot play HLS from a raw m3u8 src. Lazy-loaded hls.js (Hls.isSupported)
+ * loads the stream on first play; Safari keeps native HLS synchronously.
  */
-import Hls from "hls.js";
+let HlsCtor = null;
+let hlsLoadPromise = null;
+
+function loadHls() {
+  if (HlsCtor) return Promise.resolve(HlsCtor);
+  if (!hlsLoadPromise) {
+    hlsLoadPromise = import("hls.js")
+      .then((m) => {
+        HlsCtor = m.default;
+        return HlsCtor;
+      })
+      .catch((err) => {
+        hlsLoadPromise = null;
+        throw err;
+      });
+  }
+  return hlsLoadPromise;
+}
 
 export function createRadio(root, radioConfig) {
   const stations = radioConfig.stations;
@@ -16,13 +33,13 @@ export function createRadio(root, radioConfig) {
     <button type="button" class="play-btn" data-playing="false" aria-pressed="false">播放</button>
     <p class="radio-status muted" aria-live="polite">撳播放先連線（唔會自動播）</p>
     <p class="radio-fallback"><a href="https://www.rthk.hk/radio" target="_blank" rel="noopener noreferrer">去港台網頁收聽</a></p>
-    <audio id="radio-audio" preload="none" playsinline></audio>
+    <audio class="radio-audio" preload="none" playsinline></audio>
   `;
 
   const stationRow = root.querySelector(".radio-row");
   const playBtn = root.querySelector(".play-btn");
   const status = root.querySelector(".radio-status");
-  const audio = root.querySelector("#radio-audio");
+  const audio = root.querySelector(".radio-audio");
 
   stationRow.innerHTML = stations
     .map(
@@ -82,7 +99,50 @@ export function createRadio(root, radioConfig) {
     return safari && !!audio.canPlayType("application/vnd.apple.mpegurl");
   };
 
-  /** Synchronous: must be called directly from the click handler. */
+  const startNativePlay = (gen, station) => {
+    audio.play().then(() => markPlaying(gen, station)).catch((err) => markPlayError(gen, err));
+  };
+
+  const startHls = (Hls, gen, station) => {
+    if (gen !== playGen) return;
+    if (Hls?.isSupported()) {
+      status.textContent = `連線 ${station.name}…`;
+      hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+      hls.loadSource(station.url);
+      hls.attachMedia(audio);
+      hls.on(Hls.Events.ERROR, (_e, data) => {
+        if (!data?.fatal || gen !== playGen) return;
+        status.textContent = hlsFatalText(data);
+        status.classList.add("error");
+        setPlaying(false);
+      });
+      const pending = audio.play();
+      pending.then(() => markPlaying(gen, station)).catch((err) => {
+        if (gen !== playGen) return;
+        if (hls && err?.name !== "NotAllowedError") {
+          const retry = () => {
+            if (gen !== playGen) return;
+            audio.play().then(() => markPlaying(gen, station)).catch((err2) => markPlayError(gen, err2));
+          };
+          if (hls.media) hls.once(Hls.Events.MANIFEST_PARSED, retry);
+          else retry();
+          return;
+        }
+        markPlayError(gen, err);
+      });
+      return;
+    }
+    if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+      audio.src = station.url;
+      startNativePlay(gen, station);
+      return;
+    }
+    status.textContent = "呢個瀏覽器暫唔支援 HLS 電台串流";
+    status.classList.add("error");
+    setPlaying(false);
+  };
+
+  /** Synchronous start for user gesture; lazy-loads hls.js only on non-Safari browsers. */
   const play = () => {
     const station = currentStation();
     if (!station) return;
@@ -93,40 +153,29 @@ export function createRadio(root, radioConfig) {
     audio.removeAttribute("src");
     audio.load();
 
-    if (!safariNative() && Hls.isSupported()) {
-      hls = new Hls({ enableWorker: true, lowLatencyMode: false });
-      hls.loadSource(station.url);
-      hls.attachMedia(audio);
-      hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (!data?.fatal || gen !== playGen) return;
-        status.textContent = hlsFatalText(data);
-        status.classList.add("error");
-        setPlaying(false);
-      });
-    } else if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+    if (safariNative()) {
       audio.src = station.url;
-    } else {
-      status.textContent = "呢個瀏覽器暫唔支援 HLS 電台串流";
-      status.classList.add("error");
+      startNativePlay(gen, station);
       return;
     }
 
-    const pending = audio.play();
-    pending.then(() => markPlaying(gen, station)).catch((err) => {
-      if (hls && err?.name !== "NotAllowedError") {
-        const retry = () => {
-          audio.play().then(() => markPlaying(gen, station)).catch((err2) => markPlayError(gen, err2));
-        };
-        if (hls.media) hls.once(Hls.Events.MANIFEST_PARSED, retry);
-        else retry();
-        return;
-      }
-      markPlayError(gen, err);
-    });
+    if (!HlsCtor) {
+      status.textContent = "載入播放器…";
+      loadHls()
+        .then((Hls) => startHls(Hls, gen, station))
+        .catch((err) => markPlayError(gen, err));
+      return;
+    }
+
+    startHls(HlsCtor, gen, station);
   };
 
   const pause = () => {
+    playGen += 1;
+    destroyHls();
     audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
     setPlaying(false);
     status.textContent = "已暫停";
   };
@@ -157,6 +206,5 @@ export function createRadio(root, radioConfig) {
 
   return () => {
     pause();
-    destroyHls();
   };
 }

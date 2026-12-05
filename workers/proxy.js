@@ -46,15 +46,21 @@ export default {
 
     if (url.pathname === "/api/bus/eta") {
       const stopId = url.searchParams.get("stopId");
-      const route = url.searchParams.get("route") || "64K";
+      const route = url.searchParams.get("route");
       const serviceType = url.searchParams.get("serviceType") || "1";
-      if (!stopId || !/^[A-F0-9]+$/i.test(stopId)) {
-        return new Response(JSON.stringify({ error: "invalid stopId" }), {
+      if (
+        !stopId ||
+        !/^[A-F0-9]+$/i.test(stopId) ||
+        !route ||
+        !/^[A-Z0-9]+$/i.test(route) ||
+        !/^\d{1,2}$/.test(serviceType)
+      ) {
+        return new Response(JSON.stringify({ error: "invalid parameters" }), {
           status: 400,
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      const target = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${stopId}/${route}/${serviceType}`;
+      const target = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${encodeURIComponent(stopId)}/${encodeURIComponent(route.toUpperCase())}/${encodeURIComponent(serviceType)}`;
       const upstream = await fetch(target, {
         headers: { Accept: "application/json" },
       });

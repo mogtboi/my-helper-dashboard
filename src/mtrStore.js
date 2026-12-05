@@ -13,10 +13,8 @@ export function catalogById(id) {
 export function defaultMtrSelection() {
   return {
     version: 1,
-    stations: [
-      stationOnLine("EAL", "TAP"),
-      stationOnLine("EAL", "TWO"),
-    ].filter(Boolean),
+    stations: [],
+    favorites: [],
   };
 }
 
@@ -68,7 +66,11 @@ export function loadMtrSelection() {
 export function saveMtrSelection(selection) {
   const next = normalize({ ...selection });
   if (!isValid(next)) throw new Error("invalid mtr selection");
-  localStorage.setItem(MTR_STORAGE_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(MTR_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   return next;
 }
 
@@ -95,6 +97,10 @@ export function isMtrFavorite(selection, stationLike) {
 }
 
 export function clearMtrSelection() {
-  localStorage.removeItem(MTR_STORAGE_KEY);
+  try {
+    localStorage.removeItem(MTR_STORAGE_KEY);
+  } catch {
+    /* private mode */
+  }
   return defaultMtrSelection();
 }

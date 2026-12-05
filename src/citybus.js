@@ -1,5 +1,7 @@
 import { escapeHtml } from "./escapeHtml.js";
-import { loadPins, savePins, subscribePins } from "./transitStore.js";
+import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
+import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
+import { showToast } from "./toast.js";
 
 const CTB = "https://rt.data.gov.hk/v2/transport/citybus";
 const DIRS = [
@@ -28,6 +30,7 @@ async function loadJson(url) {
 
 let routeCache = null;
 const stopNames = new Map();
+const inFlightStops = new Map();
 
 async function loadRoutes() {
   if (routeCache) return { ok: true, routes: routeCache, message: "" };
@@ -39,10 +42,36 @@ async function loadRoutes() {
 
 async function stopName(stopId) {
   if (stopNames.has(stopId)) return stopNames.get(stopId);
-  const res = await loadJson(`${CTB}/stop/${encodeURIComponent(stopId)}`);
-  const name = res.ok ? String(res.data?.data?.name_tc || stopId) : String(stopId);
-  stopNames.set(stopId, name);
-  return name;
+  if (inFlightStops.has(stopId)) return inFlightStops.get(stopId);
+  const promise = loadJson(`${CTB}/stop/${encodeURIComponent(stopId)}`)
+    .then((res) => {
+      if (res.ok) {
+        const name = String(res.data?.data?.name_tc || stopId);
+        stopNames.set(stopId, name);
+        return name;
+      }
+      return String(stopId);
+    })
+    .finally(() => {
+      inFlightStops.delete(stopId);
+    });
+  inFlightStops.set(stopId, promise);
+  return promise;
+}
+
+async function mapConcurrent(items, concurrency, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  async function worker() {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx], idx);
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, () => worker())
+  );
+  return out;
 }
 
 function etaLine(row) {
@@ -79,7 +108,12 @@ async function etasFor(stop, route, dir) {
   return { ok: true, rows, message: "" };
 }
 
-export function createCitybus(root, { mode = "hub", onStatus } = {}) {
+function routeDestForDir(match, dirCode) {
+  if (!match) return "";
+  return dirCode === "I" ? String(match.orig_tc || "") : String(match.dest_tc || "");
+}
+
+export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
   const state = {
     query: "",
     matches: [],
@@ -94,6 +128,25 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
   let pins = loadPins("citybus");
   let homeEtas = {};
   let timer = null;
+  let lastHomeFetchAt = 0;
+  let freshTimer = null;
+  let freshLabelEl = null;
+  let stopsSeq = 0;
+  let etaSeq = 0;
+
+  const paintFreshness = () => {
+    if (freshLabelEl) freshLabelEl.textContent = freshnessLabel(lastHomeFetchAt);
+  };
+
+  if (mode === "home" && actionsEl) {
+    actionsEl.innerHTML = freshnessBarHtml("citybus");
+    freshLabelEl = actionsEl.querySelector("#citybus-fresh");
+    makeRefreshController({
+      button: actionsEl.querySelector("#citybus-refresh"),
+      onRefresh: () => refreshHome(),
+    });
+  }
+
   const unsub = subscribePins("citybus", (next) => {
     pins = next;
     if (mode === "home") refreshHome();
@@ -110,6 +163,7 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
     root.innerHTML = pins
       .map((pin) => {
         const pack = homeEtas[pinKey(pin)];
+        const dest = String(pack?.rows?.[0]?.dest_tc || pin.dest || "").trim();
         const body = !pack
           ? `<li class="muted">載入到站…</li>`
           : pack.message
@@ -117,8 +171,12 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
             : pack.rows.length
               ? pack.rows.map((row) => `<li>${escapeHtml(etaLine(row))}</li>`).join("")
               : `<li>暫時冇班次</li>`;
+        const id = pinKey(pin);
         return `<article class="transit-pin">
-          <h3>${escapeHtml(pin.route)} → ${escapeHtml(pin.dest || "")}</h3>
+          <div class="transit-pin-head">
+            <h3>${escapeHtml(pin.route)} → ${escapeHtml(dest)}</h3>
+            <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.route || "")}">✕</button>
+          </div>
           <p>${escapeHtml(pin.name || pin.stop || "")}</p>
           <ul class="transit-etas">${body}</ul>
         </article>`;
@@ -127,17 +185,25 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
   };
 
   const refreshHome = async () => {
+    if (mode === "home" && (!root.isConnected || root.closest("[hidden]"))) return;
     paintHome();
+    if (!pins.length) return;
     const next = {};
+    let anyOk = false;
     await Promise.all(
       pins.map(async (pin) => {
         const res = await etasFor(pin.stop, pin.route, pin.dir);
+        if (res.ok) anyOk = true;
         next[pinKey(pin)] = res.ok ? { rows: res.rows, message: "" } : { rows: [], message: res.message || "到站資料暫無" };
       })
     );
     homeEtas = next;
+    if (anyOk) {
+      lastHomeFetchAt = Date.now();
+      paintFreshness();
+    }
     paintHome();
-    if (pins.length) onStatus?.("城巴已更新");
+    onStatus?.("城巴已更新");
   };
 
   const paint = () => {
@@ -147,10 +213,12 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
           `<button type="button" class="transit-stop" data-ctb-route="${escapeHtml(row.route)}">${escapeHtml(row.route)} ${escapeHtml(row.orig_tc || "")} → ${escapeHtml(row.dest_tc || "")}</button>`
       )
       .join("");
-    const dirs = DIRS.map(
-      (dir) =>
-        `<button type="button" class="transit-chip" data-ctb-dir="${dir.id}" aria-pressed="${state.direction === dir.id ? "true" : "false"}">${dir.label}</button>`
-    ).join("");
+    const activeMatch = state.matches.find((row) => row.route === state.route);
+    const dirs = DIRS.map((dir) => {
+      const destHint = routeDestForDir(activeMatch, dir.dir);
+      const label = destHint ? `${dir.label} 往${destHint}` : dir.label;
+      return `<button type="button" class="transit-chip" data-ctb-dir="${dir.id}" aria-pressed="${state.direction === dir.id ? "true" : "false"}">${escapeHtml(label)}</button>`;
+    }).join("");
     const stops = state.stops
       .map((stop) => {
         const on = stop.stop === state.stop;
@@ -215,6 +283,7 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
   };
 
   const loadStops = async () => {
+    const seq = ++stopsSeq;
     state.stops = [];
     state.etas = [];
     state.stop = "";
@@ -224,29 +293,34 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
     paint();
     const url = `${CTB}/route-stop/CTB/${encodeURIComponent(state.route)}/${state.direction}`;
     const res = await loadJson(url);
-    state.loading = false;
+    if (seq !== stopsSeq) return;
     if (!res.ok) {
+      state.loading = false;
       state.error = res.message || "站名暫無";
       paint();
       return;
     }
     const rows = Array.isArray(res.data?.data) ? res.data.data : [];
-    const named = [];
-    for (const row of rows) {
-      const name = await stopName(row.stop);
-      named.push({ stop: row.stop, seq: row.seq, name });
-    }
+    const named = await mapConcurrent(rows, 8, async (row) => ({
+      stop: row.stop,
+      seq: row.seq,
+      name: await stopName(row.stop),
+    }));
+    if (seq !== stopsSeq) return;
+    state.loading = false;
     state.stops = named;
     if (!named.length) state.error = "呢個方向冇站";
     paint();
   };
 
   const loadEta = async (stopId) => {
+    const seq = ++etaSeq;
     state.stop = stopId;
     state.etas = [];
     state.error = "";
     const dir = DIRS.find((row) => row.id === state.direction)?.dir || "O";
     const res = await etasFor(stopId, state.route, dir);
+    if (seq !== etaSeq) return;
     if (!res.ok) {
       state.error = res.message || "到站資料暫無";
       paint();
@@ -258,18 +332,44 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
 
   const togglePin = () => {
     const stop = state.stops.find((row) => row.stop === state.stop);
-    const match = state.matches.find((row) => row.route === state.route) || { dest_tc: "" };
+    const match = state.matches.find((row) => row.route === state.route) || { orig_tc: "", dest_tc: "" };
     if (!stop) return;
     const dir = DIRS.find((row) => row.id === state.direction)?.dir || "O";
-    const pin = { stop: stop.stop, route: state.route, dir, name: stop.name || stop.stop, dest: match.dest_tc || "" };
+    const liveDest = String(state.etas?.[0]?.dest_tc || "").trim();
+    const dest = liveDest || routeDestForDir(match, dir);
+    const pin = { stop: stop.stop, route: state.route, dir, name: stop.name || stop.stop, dest };
     const id = pinKey(pin);
     const exists = pins.some((row) => pinKey(row) === id);
+    if (!exists && pins.length >= MAX_PINS) {
+      onStatus?.(`最多釘選 ${MAX_PINS} 個，請先取消舊釘選`);
+      return;
+    }
     pins = exists ? pins.filter((row) => pinKey(row) !== id) : [...pins, pin];
     savePins("citybus", pins);
     paint();
   };
 
   root.addEventListener("click", (e) => {
+    const unpinBtn = e.target.closest("[data-home-unpin]");
+    if (unpinBtn) {
+      const id = unpinBtn.dataset.homeUnpin || "";
+      const removed = pins.find((row) => pinKey(row) === id);
+      if (!removed) return;
+      const prevPins = pins.slice();
+      pins = pins.filter((row) => pinKey(row) !== id);
+      savePins("citybus", pins);
+      if (mode === "home") paintHome();
+      onStatus?.("已取消釘選");
+      const label = `${removed.route || ""} ${removed.name || ""}`.trim();
+      showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
+        onAction: () => {
+          pins = prevPins;
+          savePins("citybus", pins);
+          onStatus?.("已復原釘選");
+        },
+      });
+      return;
+    }
     const routeBtn = e.target.closest("[data-ctb-route]");
     if (routeBtn) {
       state.route = routeBtn.dataset.ctbRoute || "";
@@ -306,6 +406,10 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
       if (mode === "home") {
         refreshHome();
         if (!timer) timer = setInterval(refreshHome, 60000);
+        if (actionsEl && !freshTimer) {
+          paintFreshness();
+          freshTimer = setInterval(paintFreshness, 1000);
+        }
         return;
       }
       paint();
@@ -315,6 +419,9 @@ export function createCitybus(root, { mode = "hub", onStatus } = {}) {
     },
     destroy() {
       if (timer) clearInterval(timer);
+      if (freshTimer) clearInterval(freshTimer);
+      timer = null;
+      freshTimer = null;
       unsub();
     },
   };

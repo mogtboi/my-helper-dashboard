@@ -78,6 +78,21 @@ export function fetchStopList() {
   return stopListPromise;
 }
 
+let stopMapPromise = null;
+
+/** Bulk stopId -> stop metadata Map built from fetchStopList(). */
+export function fetchStopMap() {
+  if (!stopMapPromise) {
+    stopMapPromise = fetchStopList()
+      .then((list) => new Map(list.map((s) => [s.stopId, s])))
+      .catch((err) => {
+        stopMapPromise = null;
+        throw err;
+      });
+  }
+  return stopMapPromise;
+}
+
 let routesAtStopPromise = null;
 
 /**
@@ -117,6 +132,10 @@ export function fetchRoutesAtStopMap() {
 }
 
 export async function fetchStopName(stopId) {
+  const cached = await fetchStopMap()
+    .then((map) => map.get(stopId))
+    .catch(() => null);
+  if (cached) return cached;
   const json = await getJson(`${BASE}/stop/${encodeURIComponent(stopId)}`);
   const lat = Number(json.data?.lat);
   const lng = Number(json.data?.long);
@@ -155,13 +174,32 @@ export function rankStopsByDistance(stops, lat, lng) {
     .sort((a, b) => a.meters - b.meters);
 }
 
-/** Parallel name lookup with a small concurrency limit. */
+/** Resolve route stop names from bulk stop map first, falling back to concurrent lookups only for misses. */
 export async function mapStopsWithNames(stopRows, concurrency = 8) {
-  const out = [];
+  const out = new Array(stopRows.length);
+  const stopMap = await fetchStopMap().catch(() => null);
+  const missing = [];
+  for (let idx = 0; idx < stopRows.length; idx++) {
+    const row = stopRows[idx];
+    const hit = stopMap?.get(row.stop);
+    if (hit) {
+      out[idx] = {
+        seq: row.seq,
+        stopId: row.stop,
+        nameTc: hit.nameTc,
+        nameEn: hit.nameEn,
+        lat: hit.lat,
+        lng: hit.lng,
+      };
+    } else {
+      missing.push(idx);
+    }
+  }
+  if (!missing.length) return out;
   let i = 0;
   async function worker() {
-    while (i < stopRows.length) {
-      const idx = i++;
+    while (i < missing.length) {
+      const idx = missing[i++];
       const row = stopRows[idx];
       const detail = await fetchStopName(row.stop);
       out[idx] = {
@@ -175,7 +213,7 @@ export async function mapStopsWithNames(stopRows, concurrency = 8) {
     }
   }
   await Promise.all(
-    Array.from({ length: Math.min(concurrency, stopRows.length) }, () => worker())
+    Array.from({ length: Math.min(concurrency, missing.length) }, () => worker())
   );
   return out;
 }
@@ -197,7 +235,7 @@ export function normalizeStopName(name) {
 
 /**
  * Opposite stop: same normalised name, else the nearest stop within 400m.
- * Live 64K / 104 opposite pairs are all inside that distance; names often
+ * Live 1A / 104 opposite pairs are all inside that distance; names often
  * differ only by the parenthetical stop code, or are a different roadside name.
  */
 export function pickOppositeStop(named, { nameTc, lat, lng } = {}) {

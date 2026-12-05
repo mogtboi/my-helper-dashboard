@@ -127,26 +127,26 @@ function hush() {
 
 /** Tap-only ja-JP speech. Mute wins over any in-flight utterance. */
 function speakJa(text) {
-  if (isMuted() || !text) return;
+  if (isMuted()) return "muted";
   const synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance !== "function") return;
+  if (!synth || typeof SpeechSynthesisUtterance !== "function") return "unsupported";
+  if (!text) return "empty";
   const gen = ++speakGen;
   try {
     synth.cancel();
   } catch {
-    return;
+    return "unsupported";
   }
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = "ja-JP";
   utter.rate = 0.92;
-  window.setTimeout(() => {
-    if (gen !== speakGen || isMuted()) return;
-    try {
-      synth.speak(utter);
-    } catch {
-      /* the tap still stands */
-    }
-  }, 0);
+  if (gen !== speakGen || isMuted()) return "muted";
+  try {
+    synth.speak(utter);
+    return "ok";
+  } catch {
+    return "unsupported";
+  }
 }
 
 function furigana(jp) {
@@ -261,7 +261,7 @@ function el(tag, className, text) {
   return node;
 }
 
-function kanaCell(kana, romaji) {
+function kanaCell(kana, romaji, onTap) {
   const cell = el("button", "jp-kana");
   cell.type = "button";
   cell.setAttribute("aria-label", `讀 ${kana}`);
@@ -270,7 +270,10 @@ function kanaCell(kana, romaji) {
     el("span", "jp-kana-read", romaji),
     el("span", "jp-kana-say", "讀"),
   );
-  cell.addEventListener("click", () => speakJa(kana));
+  cell.addEventListener("click", () => {
+    const res = speakJa(kana);
+    onTap?.(res, kana);
+  });
   return cell;
 }
 
@@ -359,33 +362,41 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
     const back = el("button", "arcade-text-btn", "← 返回關卡");
     back.type = "button";
     back.addEventListener("click", paintLevels);
+    const teachStatus = el("p", "arcade-status");
+    teachStatus.setAttribute("role", "status");
+    teachStatus.setAttribute("aria-live", "polite");
+    const onTap = (res) => {
+      if (res === "muted") teachStatus.textContent = "已靜音：先喺右上角開返聲";
+      else if (res === "unsupported") teachStatus.textContent = "此裝置／瀏覽器唔支援日文語音朗讀";
+      else teachStatus.textContent = "";
+    };
     const scroller = el("div", "jp-teach");
     scroller.append(el("h3", "jp-teach-h", "五十音 あ～ん"));
     scroller.append(el("p", "jp-teach-p", "清音按行排。每一格上面係假名，下面係羅馬字。撳一格先讀出嗰個音；靜音就唔出聲。測驗唔會自動讀。"));
     for (const [name, items] of GOJUON_ROWS) {
       scroller.append(el("p", "jp-teach-label", name));
       const row = el("div", "jp-kana-row");
-      items.forEach(([kana, romaji]) => row.append(kanaCell(kana, romaji)));
+      items.forEach(([kana, romaji]) => row.append(kanaCell(kana, romaji, onTap)));
       scroller.append(row);
     }
     scroller.append(el("h3", "jp-teach-h", "濁音"));
     scroller.append(el("p", "jp-teach-p", "清音右上加兩點，讀音由清變濁。例如 か ka 變成 が ga，さ sa 變成 ざ za。"));
     const daku = el("div", "jp-kana-row");
-    [["か", "ka"], ["が", "ga"], ["さ", "sa"], ["ざ", "za"], ["た", "ta"], ["だ", "da"]].forEach(([k, r]) => daku.append(kanaCell(k, r)));
+    [["か", "ka"], ["が", "ga"], ["さ", "sa"], ["ざ", "za"], ["た", "ta"], ["だ", "da"]].forEach(([k, r]) => daku.append(kanaCell(k, r, onTap)));
     scroller.append(daku);
     scroller.append(el("h3", "jp-teach-h", "半濁音"));
     scroller.append(el("p", "jp-teach-p", "只有は行可以加圓圈，讀成 p。は ha 變成 ぱ pa，ひ hi 變成 ぴ pi。"));
     const handaku = el("div", "jp-kana-row");
-    [["は", "ha"], ["ぱ", "pa"], ["ひ", "hi"], ["ぴ", "pi"], ["ほ", "ho"], ["ぽ", "po"]].forEach(([k, r]) => handaku.append(kanaCell(k, r)));
+    [["は", "ha"], ["ぱ", "pa"], ["ひ", "hi"], ["ぴ", "pi"], ["ほ", "ho"], ["ぽ", "po"]].forEach(([k, r]) => handaku.append(kanaCell(k, r, onTap)));
     scroller.append(handaku);
     scroller.append(el("h3", "jp-teach-h", "拗音"));
     scroller.append(el("p", "jp-teach-p", "い段假名加細寫的 ゃ ゅ ょ，合成一個音節。き ki 加 ゃ 讀 きゃ kya，不係 kiya。"));
     const you = el("div", "jp-kana-row");
-    [["き", "ki"], ["きゃ", "kya"], ["し", "shi"], ["しゃ", "sha"], ["ち", "chi"], ["ちゃ", "cha"]].forEach(([k, r]) => you.append(kanaCell(k, r)));
+    [["き", "ki"], ["きゃ", "kya"], ["し", "shi"], ["しゃ", "sha"], ["ち", "chi"], ["ちゃ", "cha"]].forEach(([k, r]) => you.append(kanaCell(k, r, onTap)));
     scroller.append(you);
     scroller.append(el("h3", "jp-teach-h", "羅馬字點對"));
     scroller.append(el("p", "jp-teach-p", "羅馬字用拉丁字母寫讀音：清音一音一組，濁音換聲母，半濁音用 p，拗音把 i 收成 y。Lv.1 至 Lv.3 會考假名同羅馬字互換。Lv.4 選項只顯示日文或中文，唔會有羅馬字。答錯之後先顯示讀音，亦可以撳聽正解。"));
-    page.append(header("基本教學"), back, scroller);
+    page.append(header("基本教學"), back, teachStatus, scroller);
     root.append(page);
   };
 
@@ -445,7 +456,11 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
         if (q.vocab && q.reading) reveal.append(el("p", "jp-reading", q.reading));
         const hear = el("button", "arcade-text-btn jp-hear", "聽正解");
         hear.type = "button";
-        hear.addEventListener("click", () => speakJa(q.speak));
+        hear.addEventListener("click", () => {
+          const res = speakJa(q.speak);
+          if (res === "muted") status.textContent = "已靜音：先喺右上角開返聲";
+          else if (res === "unsupported") status.textContent = "此裝置／瀏覽器唔支援日文語音朗讀";
+        });
         const next = el("button", "jp-level jp-next", "下一題");
         next.type = "button";
         next.addEventListener("click", advance);

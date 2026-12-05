@@ -22,9 +22,15 @@ export function loadPins(kind) {
   }
 }
 
+export const MAX_PINS = 8;
+
 export function savePins(kind, pins) {
-  const next = Array.isArray(pins) ? pins.slice(0, 8) : [];
-  localStorage.setItem(KEYS[kind], JSON.stringify(next));
+  const next = Array.isArray(pins) ? pins.slice(0, MAX_PINS) : [];
+  try {
+    localStorage.setItem(KEYS[kind], JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   for (const fn of listeners[kind] || []) fn(next);
   return next;
 }

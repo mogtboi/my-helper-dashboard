@@ -1,19 +1,21 @@
 import {
   MODULE_CATALOG,
   SETTINGS_CATEGORIES,
+  THEME_OPTIONS,
   FONT_STEPS,
   ACCENT_OPTIONS,
   saveModuleEnabled,
   saveAppearance,
   applyAppearance,
 } from "./prefsStore.js";
+import { downloadBackupJson, importBackupText } from "./backup.js";
 
 const CAT_BLURBS = {
   天氣: "地區天氣、警告、UV、空氣質素、日出日落",
   巴士: "九巴喺主頁卡搜尋；小巴、城巴、停車場喺交通總覽",
   港鐵: "下一班車 ETA 同車站設定",
   假期: "公眾假期倒數、今日是否假期、本月勞工假日數",
-  外觀: "字體大小同主題色（只存呢部機）",
+  外觀: "深淺色模式、字體大小同主題色（只存呢部機）",
   電台: "港台電台同埋時鐘主頁顯示",
 };
 
@@ -88,6 +90,7 @@ export function createDrawer({
   onNavigateFx,
   onNavigateArcade,
   onVisibility,
+  onBackupRestored,
 }) {
   root.innerHTML = `
     <div class="drawer-backdrop" data-drawer-close hidden></div>
@@ -166,6 +169,13 @@ export function createDrawer({
             </button>`
           ).join("")}
         </nav>
+        <h3 class="drawer-page-h">本機備份／搬機</h3>
+        <div class="drawer-backup-actions">
+          <button type="button" class="place-chip" data-backup-export>匯出備份 JSON</button>
+          <button type="button" class="place-chip" data-backup-import>匯入備份 JSON</button>
+          <input type="file" accept="application/json,.json" hidden data-backup-input />
+        </div>
+        <p class="drawer-page-info muted" id="drawer-backup-status" aria-live="polite"></p>
       </section>
     `;
   };
@@ -180,6 +190,14 @@ export function createDrawer({
     if (cat === "外觀") {
       body.innerHTML = `
         <section class="drawer-page">
+          <h3 class="drawer-page-h">外觀模式</h3>
+          <div class="drawer-chip-row">
+            ${THEME_OPTIONS.map(
+              (t) => `
+              <button type="button" class="place-chip" data-theme-mode="${t.id}"
+                aria-pressed="${(appearance.theme || "dark") === t.id}">${t.label}</button>`
+            ).join("")}
+          </div>
           <h3 class="drawer-page-h">字體大小</h3>
           <div class="drawer-chip-row">
             ${FONT_STEPS.map(
@@ -194,7 +212,7 @@ export function createDrawer({
               (a) => `
               <button type="button" class="place-chip accent-chip" data-accent="${a.id}"
                 aria-pressed="${appearance.accent === a.id}"
-                style="--chip-accent:${a.value}">${a.label}</button>`
+                style="--chip-accent:${appearance.theme === "light" && a.lightValue ? a.lightValue : a.value}">${a.label}</button>`
             ).join("")}
           </div>
         </section>
@@ -365,6 +383,16 @@ export function createDrawer({
       return;
     }
 
+    const themeBtn = e.target.closest("[data-theme-mode]");
+    if (themeBtn) {
+      const next = saveAppearance({ ...getAppearance(), theme: themeBtn.dataset.themeMode });
+      setAppearance(next);
+      applyAppearance(next);
+      onAppearanceChange?.(next);
+      render();
+      return;
+    }
+
     const fontBtn = e.target.closest("[data-font]");
     if (fontBtn) {
       const next = saveAppearance({ ...getAppearance(), font: fontBtn.dataset.font });
@@ -382,7 +410,51 @@ export function createDrawer({
       applyAppearance(next);
       onAppearanceChange?.(next);
       render();
+      return;
     }
+
+    if (e.target.closest("[data-backup-export]")) {
+      downloadBackupJson();
+      const st = root.querySelector("#drawer-backup-status");
+      if (st) st.textContent = "已匯出本機設定 JSON。";
+      return;
+    }
+
+    if (e.target.closest("[data-backup-import]")) {
+      const input = root.querySelector("[data-backup-input]");
+      if (input) {
+        input.value = "";
+        input.click();
+      }
+    }
+  });
+
+  root.addEventListener("change", async (e) => {
+    const input = e.target.closest("[data-backup-input]");
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = importBackupText(text);
+      if (!res.ok) {
+        const st = root.querySelector("#drawer-backup-status");
+        if (st) st.textContent = res.error || "匯入失敗";
+        return;
+      }
+      await onBackupRestored?.();
+      render();
+      const st = root.querySelector("#drawer-backup-status");
+      if (st) st.textContent = `已還原 ${res.count} 項本機設定。`;
+    } catch {
+      const st = root.querySelector("#drawer-backup-status");
+      if (st) st.textContent = "讀取檔案失敗";
+    } finally {
+      input.value = "";
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && open) setOpen(false);
   });
 
   let touchStartX = null;

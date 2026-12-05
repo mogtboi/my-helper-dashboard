@@ -143,10 +143,28 @@ export function createFxPage(root) {
       paintFxResults();
     });
     const sticker = fieldInput("外幣標價", state.stickerRaw, "例如 15800");
+    sticker.input.id = "fx-sticker-input";
     sticker.input.addEventListener("input", () => {
       state.stickerRaw = sticker.input.value;
       paintFxResults();
     });
+    const stickerWrap = el("div", "split-field");
+    const stickerLabel = el("label", "split-label", "外幣標價");
+    stickerLabel.htmlFor = "fx-sticker-input";
+    const stickerRow = el("div", "split-input-row");
+    const plusBtn = el("button", "split-pill split-plus-btn", "＋ 加多件");
+    plusBtn.type = "button";
+    plusBtn.addEventListener("click", () => {
+      const cur = sticker.input.value.trim();
+      if (cur && !cur.endsWith("+") && /\d$/.test(cur)) {
+        sticker.input.value = `${cur}+`;
+        state.stickerRaw = sticker.input.value;
+        paintFxResults();
+      }
+      sticker.input.focus();
+    });
+    stickerRow.append(sticker.input, plusBtn);
+    stickerWrap.append(stickerLabel, stickerRow);
     const taxRow = el("div", "split-tabs");
     const taxModes = [
       ["none", "不退稅"],
@@ -201,7 +219,7 @@ export function createFxPage(root) {
       paintFxResults();
     });
     const results = el("div", "split-results");
-    host.append(chips, rateField.wrap, sticker.wrap, taxRow, taxCustom.wrap, el("p", "split-note", "簽卡再加 1.95% FCC，然後減回贈。"), cbRow, cbCustom.wrap, results);
+    host.append(chips, rateField.wrap, stickerWrap, taxRow, taxCustom.wrap, el("p", "split-note", "簽卡再加 1.95% FCC，然後減回贈。"), cbRow, cbCustom.wrap, results);
 
     function paintFxResults() {
       results.replaceChildren();
@@ -248,7 +266,7 @@ export function createFxPage(root) {
       results.append(el("p", "split-line", `現金 $${cashShown}`));
       const cmp = el("p", "split-line");
       if (diff > 0) cmp.textContent = `簽卡抵啲（平 $${diff.toFixed(2)}）`;
-      else if (diff < 0) cmp.textContent = "用現金抵啲";
+      else if (diff < 0) cmp.textContent = `用現金抵啲（平 $${Math.abs(diff).toFixed(2)}）`;
       else cmp.textContent = "簽卡同現金一樣";
       results.append(cmp);
     }

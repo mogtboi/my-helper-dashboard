@@ -1,11 +1,11 @@
-# Cloudflare Pages — Lam Tsuen Dashboard
-# Deploy from dashboard-web/ after: npm ci && npm run build
-name = "lam-tsuen-dashboard"
+# Cloudflare Pages — my helper dashboard
+# Deploy after: npm ci && npm run build
+name = "my-helper-dashboard"
 compatibility_date = "2026-01-01"
 pages_build_output_dir = "dist"
 
 # CLI:
 #   npx wrangler login
-#   npx wrangler pages deploy dist --project-name=lam-tsuen-dashboard
+#   npx wrangler pages deploy dist --project-name=my-helper-dashboard
 #
 # Or connect Git in Cloudflare Dashboard (see README.md).

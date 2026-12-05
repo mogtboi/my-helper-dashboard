@@ -5,35 +5,82 @@ const HKO_ICON_DESC = {
   50: "陽光充沛",
   51: "間有陽光",
   52: "短暫陽光",
-  53: "間中有陽光",
-  54: "有煙霞",
+  53: "間有陽光幾陣驟雨",
+  54: "短暫陽光有驟雨",
   60: "多雲",
-  61: "陰天",
+  61: "密雲",
   62: "微雨",
   63: "雨",
   64: "大雨",
   65: "雷暴",
+  70: "天色良好",
+  71: "天色良好",
+  72: "天色良好",
+  73: "天色良好",
+  74: "天色良好",
+  75: "天色良好",
+  76: "大致多雲",
+  77: "天色大致良好",
+  80: "大風",
+  81: "乾燥",
+  82: "潮濕",
+  83: "霧",
+  84: "薄霧",
+  85: "煙霞",
+  90: "熱",
+  91: "暖",
+  92: "涼",
+  93: "冷",
 };
 
 const AQHI_DISTRICT = {
-  中西區: ["Central/Western", "Central"],
-  灣仔: ["Causeway Bay", "Eastern"],
-  東區: ["Eastern"],
-  南區: ["Southern"],
-  油尖旺: ["Mong Kok"],
-  深水埗: ["Sham Shui Po"],
-  九龍城: ["Kwun Tong"],
-  黃大仙: ["Kwun Tong"],
-  觀塘: ["Kwun Tong"],
-  葵青: ["Kwai Chung"],
-  荃灣: ["Tsuen Wan"],
-  屯門: ["Tuen Mun"],
-  元朗: ["Yuen Long"],
-  北區: ["North"],
-  大埔: ["Tai Po"],
-  沙田: ["Sha Tin"],
-  西貢: ["Tseung Kwan O"],
-  離島: ["Tung Chung"],
+  中西區: ["Central/Western", "中西區", "Central", "中環"],
+  灣仔: ["Causeway Bay", "銅鑼灣", "Eastern", "東區"],
+  東區: ["Eastern", "東區"],
+  南區: ["Southern", "南區"],
+  油尖旺: ["Mong Kok", "旺角"],
+  深水埗: ["Sham Shui Po", "深水埗"],
+  九龍城: ["Sham Shui Po", "深水埗", "Kwun Tong", "觀塘"],
+  黃大仙: ["Kwun Tong", "觀塘", "Sham Shui Po", "深水埗"],
+  觀塘: ["Kwun Tong", "觀塘"],
+  葵青: ["Kwai Chung", "葵涌"],
+  荃灣: ["Tsuen Wan", "荃灣"],
+  屯門: ["Tuen Mun", "屯門"],
+  元朗: ["Yuen Long", "元朗"],
+  北區: ["North", "北區"],
+  大埔: ["Tai Po", "大埔"],
+  沙田: ["Sha Tin", "沙田"],
+  西貢: ["Tseung Kwan O", "將軍澳", "Tap Mun", "塔門"],
+  離島: ["Tung Chung", "東涌"],
+};
+
+const AQHI_STATION_TC = {
+  "Central/Western": "中西區",
+  Southern: "南區",
+  Eastern: "東區",
+  "Kwun Tong": "觀塘",
+  "Sham Shui Po": "深水埗",
+  "Kwai Chung": "葵涌",
+  "Tsuen Wan": "荃灣",
+  "Tseung Kwan O": "將軍澳",
+  "Yuen Long": "元朗",
+  "Tuen Mun": "屯門",
+  "Tung Chung": "東涌",
+  "Tai Po": "大埔",
+  "Sha Tin": "沙田",
+  North: "北區",
+  "Tap Mun": "塔門",
+  "Causeway Bay": "銅鑼灣",
+  Central: "中環",
+  "Mong Kok": "旺角",
+};
+
+const AQHI_RISK_TC = {
+  Low: "低",
+  Moderate: "中",
+  High: "高",
+  "Very High": "甚高",
+  Serious: "嚴重",
 };
 
 function formatUpdated(iso) {
@@ -96,7 +143,7 @@ export function weatherTip({ temp, humidity, uvValue, uvDesc, rainfallMax, warni
   const t = Number(temp);
   const uv = Number(uvValue);
   const rain = Number(rainfallMax);
-  const rainyIcon = [62, 63, 64, 65].includes(Number(iconCode));
+  const rainyIcon = [53, 54, 62, 63, 64, 65].includes(Number(iconCode));
   const uvHigh = (Number.isFinite(uv) && uv >= 8) || /極高|甚高/.test(String(uvDesc || ""));
   if (rainWarn || rainyIcon || (Number.isFinite(rain) && rain > 0)) {
     return "☔ 有雨／降雨率高，出門記得帶遮";
@@ -104,8 +151,14 @@ export function weatherTip({ temp, humidity, uvValue, uvDesc, rainfallMax, warni
   if (coldWarn || (Number.isFinite(t) && t <= 18)) {
     return "🧥 天氣清涼，建議帶件薄外套";
   }
-  if (hotWarn || (Number.isFinite(t) && t >= 31) || uvHigh) {
-    if (hotWarn || (Number.isFinite(t) && t >= 31)) return "☀️ 酷熱＋UV極高，宜著淺色短袖及防曬";
+  const isHot = hotWarn || (Number.isFinite(t) && t >= 31);
+  if (isHot && uvHigh) {
+    return "☀️ 酷熱＋UV 偏高，宜著淺色短袖及防曬";
+  }
+  if (isHot) {
+    return "🌡️ 天氣酷熱，注意補水及穿著透氣衣物";
+  }
+  if (uvHigh) {
     return "☀️ UV 偏高，記得防曬";
   }
   if (Number.isFinite(Number(humidity)) && Number(humidity) >= 90) return "💧 濕度高，感覺會比較悶";
@@ -153,6 +206,8 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
   let last = null;
   let timer = null;
   let forecastOpen = false;
+  let lastFetchAt = 0;
+  let sunCache = { year: "", data: null };
   let digest = { temp: null, warning: "" };
 
   const render = () => {
@@ -173,11 +228,16 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
     const payload = last.rhr;
     const temps = payload.temperature?.data || [];
     const hit = pickTemp(temps, district.hkoTemp) || temps[0];
-    const iconCode = Array.isArray(payload.icon) ? payload.icon[0] : payload.icon;
+    const rawIcon = Array.isArray(payload.icon) ? payload.icon[0] : payload.icon;
+    const safeIcon = /^\d+$/.test(String(rawIcon ?? "")) ? Number(rawIcon) : 50;
     const humidity = payload.humidity?.data?.[0];
     const rainfall = pickRainfall(payload.rainfall?.data || [], district.hkoRain);
     const uv = payload.uvindex?.data?.[0];
-    const warnMsgs = payload.warningMessage || [];
+    const warnMsgs = Array.isArray(payload.warningMessage)
+      ? payload.warningMessage
+      : payload.warningMessage
+        ? [String(payload.warningMessage)]
+        : [];
     const warns = warnList(last.warnsum);
     const aqhi = last.aqhi;
     const sun = last.sun;
@@ -190,31 +250,34 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
       uvDesc: uv?.desc,
       rainfallMax: rainfall?.max,
       warningText: [...warns.map((w) => w.name), ...warnMsgs].join(" "),
-      iconCode,
+      iconCode: safeIcon,
     });
     const warning = warns[0]?.name || (warnMsgs[0] ? String(warnMsgs[0]).replace(/\s+/g, " ").slice(0, 18) : "");
     digest = { temp: hit?.value ?? null, warning };
     onDigest?.();
-    const iconUrl = `${weatherConfig.iconBase}${iconCode}.png`;
+    const iconUrl = `${weatherConfig.iconBase}${safeIcon}.png`;
+    const iconLabel = HKO_ICON_DESC[safeIcon] || `圖示 ${safeIcon}`;
     const humTrend =
       fndRh?.forecastMaxrh && fndRh?.forecastMinrh
         ? `明日濕度約 ${fndRh.forecastMinrh.value}–${fndRh.forecastMaxrh.value}%`
         : "";
+    const aqhiRisk = aqhi ? AQHI_RISK_TC[aqhi.health_risk] || aqhi.health_risk || "" : "";
+    const aqhiStation = aqhi ? AQHI_STATION_TC[aqhi.station] || aqhi.station || "" : "";
 
     root.innerHTML = `
       <div class="weather-row">
-        <img class="weather-icon" src="${iconUrl}" alt="" width="68" height="68" loading="lazy" />
+        <img class="weather-icon" src="${escapeHtml(iconUrl)}" alt="" width="68" height="68" loading="lazy" />
         <div>
-          <div class="weather-temp">${hit ? `${hit.value}°` : "—"}</div>
+          <div class="weather-temp">${hit ? `${escapeHtml(hit.value)}°` : "—"}</div>
           <div class="weather-meta">
-            ${district.nameTc}
-            · ${HKO_ICON_DESC[iconCode] || `圖示 ${iconCode}`}
+            ${escapeHtml(district.nameTc)}
+            · ${escapeHtml(iconLabel)}
           </div>
           <div class="weather-meta">
-            濕度 ${humidity?.value ?? "—"}%${humidity?.place ? `（${humidity.place}）` : ""}
-            ${uv ? ` · UV ${uv.value} ${uv.desc || ""}` : ""}
+            濕度 ${escapeHtml(humidity?.value ?? "—")}%${humidity?.place ? `（${escapeHtml(humidity.place)}）` : ""}
+            ${uv ? ` · UV ${escapeHtml(uv.value)} ${escapeHtml(uv.desc || "")}` : ""}
           </div>
-          ${humTrend ? `<div class="muted">${humTrend}</div>` : ""}
+          ${humTrend ? `<div class="muted">${escapeHtml(humTrend)}</div>` : ""}
           ${rainfallLine(rainfall)}
         </div>
       </div>
@@ -222,27 +285,27 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
 
       ${
         sun
-          ? `<div class="weather-extras">日出 ${sun.rise} · 正午 ${sun.tran} · 日落 ${sun.set}</div>`
+          ? `<div class="weather-extras">日出 ${escapeHtml(sun.rise)} · 正午 ${escapeHtml(sun.tran)} · 日落 ${escapeHtml(sun.set)}</div>`
           : ""
       }
 
       ${
         aqhi
-          ? `<div class="weather-extras">空氣質素 AQHI ${aqhi.aqhi} · ${aqhi.health_risk || ""}（${aqhi.station}）</div>`
+          ? `<div class="weather-extras">空氣質素 AQHI ${escapeHtml(aqhi.aqhi)} · ${escapeHtml(aqhiRisk)}（${escapeHtml(aqhiStation)}）</div>`
           : ""
       }
 
       ${
         warns.length || warnMsgs.length
           ? `<div class="weather-warns">
-              ${warns.map((w) => `<div class="warn-chip">${w.name}${w.action ? ` · ${w.action}` : ""}</div>`).join("")}
-              ${warnMsgs.map((m) => `<p class="muted weather-warn">${m}</p>`).join("")}
+              ${warns.map((w) => `<div class="warn-chip">${escapeHtml(w.name)}${w.action ? ` · ${escapeHtml(w.action)}` : ""}</div>`).join("")}
+              ${warnMsgs.map((m) => `<p class="muted weather-warn">${escapeHtml(m)}</p>`).join("")}
             </div>`
           : `<div class="muted weather-warns">而家冇生效天氣警告</div>`
       }
 
       <div class="weather-foot">
-        <p class="muted">更新 ${formatUpdated(payload.updateTime)}</p>
+        <p class="muted">更新 ${escapeHtml(formatUpdated(payload.updateTime))}</p>
         <button type="button" class="ghost-btn" id="weather-change-btn">轉地區</button>
       </div>
       <button type="button" class="weather-fnd-btn" id="weather-fnd-btn" aria-expanded="${forecastOpen ? "true" : "false"}">📅 未來 9 日天氣 ${forecastOpen ? "▴" : "▾"}</button>
@@ -265,6 +328,18 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
     const year = todayIso().slice(0, 4);
     const errors = [];
     try {
+      const sunPromise =
+        sunCache.year === year && sunCache.data
+          ? Promise.resolve(sunCache.data)
+          : fetchJson(
+              `https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=SRS&lang=tc&rformat=json&year=${year}`
+            )
+              .then((d) => {
+                if (d?.data) sunCache = { year, data: d };
+                return d;
+              })
+              .catch(() => null);
+
       const [rhr, warnsum, aqhiList, sunData, fnd] = await Promise.all([
         fetchJson(weatherConfig.url).catch((e) => {
           errors.push(e.message);
@@ -274,16 +349,14 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
           "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc"
         ).catch(() => ({})),
         fetchJson("https://dashboard.data.gov.hk/api/aqhi-individual?lang=zh").catch(() => null),
-        fetchJson(
-          `https://data.weather.gov.hk/weatherAPI/opendata/opendata.php?dataType=SRS&lang=tc&rformat=json&year=${year}`
-        ).catch(() => null),
+        sunPromise,
         fetchJson(
           "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc"
         ).catch(() => null),
       ]);
 
       if (!rhr) {
-        root.innerHTML = `<p class="error">天氣暫無資料${errors[0] ? `：${errors[0]}` : ""}</p>`;
+        root.innerHTML = `<p class="error">天氣暫無資料${errors[0] ? `：${escapeHtml(errors[0])}` : ""}</p>`;
         onStatus?.("天氣更新失敗");
         return;
       }
@@ -304,10 +377,11 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
       }
 
       last = { rhr, warnsum, aqhi, sun, fnd, err: errors.length ? errors.join(",") : null };
+      lastFetchAt = Date.now();
       render();
       onStatus?.(errors.length ? "天氣部分更新失敗" : "天氣已更新");
     } catch (e) {
-      root.innerHTML = `<p class="error">天氣暫無資料：${e.message || e}</p>`;
+      root.innerHTML = `<p class="error">天氣暫無資料：${escapeHtml(e.message || e)}</p>`;
       onStatus?.("天氣更新失敗");
     }
   };
@@ -321,12 +395,19 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
     place = initialPlace;
     fetchAll();
     if (timer) clearInterval(timer);
-    timer = setInterval(fetchAll, weatherConfig.refreshMs);
+    timer = setInterval(() => {
+      if (!root.isConnected || root.closest("[hidden]")) return;
+      fetchAll();
+    }, weatherConfig.refreshMs);
     document.addEventListener("visibilitychange", onVis);
   };
 
   const onVis = () => {
-    if (document.visibilityState === "visible") fetchAll();
+    if (document.visibilityState !== "visible") return;
+    if (!root.isConnected || root.closest("[hidden]")) return;
+    if (!lastFetchAt || Date.now() - lastFetchAt > 5 * 60 * 1000) {
+      fetchAll();
+    }
   };
 
   const destroy = () => {

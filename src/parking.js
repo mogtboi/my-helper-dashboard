@@ -1,5 +1,7 @@
 import { escapeHtml } from "./escapeHtml.js";
-import { loadPins, savePins, subscribePins } from "./transitStore.js";
+import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
+import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
+import { showToast } from "./toast.js";
 
 const INFO_URL =
   "https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&vehicleTypes=privateCar&lang=zh_TW";
@@ -120,10 +122,28 @@ async function loadParks(force = false) {
   return { ok: true, parks: rows, message: "" };
 }
 
-export function createParking(root, { mode = "hub", onStatus } = {}) {
+export function createParking(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
   const state = { region: "all", query: "", rows: [], error: "", loading: false, showEmpty: false };
   let pins = loadPins("parking");
+  let lastHomeParks = null;
   let timer = null;
+  let lastHomeFetchAt = 0;
+  let freshTimer = null;
+  let freshLabelEl = null;
+
+  const paintFreshness = () => {
+    if (freshLabelEl) freshLabelEl.textContent = freshnessLabel(lastHomeFetchAt);
+  };
+
+  if (mode === "home" && actionsEl) {
+    actionsEl.innerHTML = freshnessBarHtml("parking");
+    freshLabelEl = actionsEl.querySelector("#parking-fresh");
+    makeRefreshController({
+      button: actionsEl.querySelector("#parking-refresh"),
+      onRefresh: () => refreshHome(),
+    });
+  }
+
   const unsub = subscribePins("parking", (next) => {
     pins = next;
     if (mode === "home") refreshHome();
@@ -137,34 +157,43 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
       root.innerHTML = `<p class="muted">未有釘選。去交通總覽揀停車場之後釘低。</p>`;
       return;
     }
-    if (message) {
+    if (message && !parks?.length) {
       root.innerHTML = `<p class="error">${escapeHtml(message)}</p>`;
       return;
     }
     const byId = new Map((parks || []).map((row) => [String(row.park_Id), row]));
-    root.innerHTML = pins
+    const cards = pins
       .map((pin) => {
         const live = byId.get(String(pin.id));
-        const spaces = live ? spaceText(live) : "暫無數據";
+        const spaces = live ? spaceText(live) : parks?.length ? "暫無數據" : "載入車位…";
+        const id = String(pin.id);
         return `<article class="transit-pin">
-          <h3>${escapeHtml(pin.name || "")}</h3>
+          <div class="transit-pin-head">
+            <h3>${escapeHtml(pin.name || "")}</h3>
+            <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.name || "")}">✕</button>
+          </div>
           <p>${escapeHtml(spaces)}</p>
         </article>`;
       })
       .join("");
+    root.innerHTML = message ? `${cards}<p class="error">${escapeHtml(message)}</p>` : cards;
   };
 
   const refreshHome = async () => {
+    if (mode === "home" && (!root.isConnected || root.closest("[hidden]"))) return;
     if (!pins.length) {
       paintHome([], "");
       return;
     }
-    paintHome([], "");
+    if (!lastHomeParks) paintHome([], "");
     const res = await loadParks(true);
     if (!res.ok) {
-      paintHome([], res.message);
+      paintHome(lastHomeParks || [], res.message);
       return;
     }
+    lastHomeParks = res.parks;
+    lastHomeFetchAt = Date.now();
+    paintFreshness();
     paintHome(res.parks, "");
     onStatus?.("停車場已更新");
   };
@@ -239,11 +268,11 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
     box.innerHTML = filtered().map(rowHtml).join("") || `<p class="muted">冇符合嘅停車場</p>`;
   };
 
-  const search = async () => {
+  const search = async ({ force = false } = {}) => {
     state.error = "";
     state.loading = true;
     paint();
-    const res = await loadParks(false);
+    const res = await loadParks(force);
     state.loading = false;
     if (!res.ok) {
       state.error = res.message || "停車場資料暫無";
@@ -259,6 +288,10 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
     const row = state.rows.find((item) => String(item.park_Id) === String(id));
     if (!row) return;
     const exists = pins.some((pin) => String(pin.id) === String(id));
+    if (!exists && pins.length >= MAX_PINS) {
+      onStatus?.(`最多釘選 ${MAX_PINS} 個，請先取消舊釘選`);
+      return;
+    }
     pins = exists
       ? pins.filter((pin) => String(pin.id) !== String(id))
       : [...pins, { id: String(row.park_Id), name: row.name || "", district: row.district || "" }];
@@ -280,6 +313,26 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
       else paint();
       return;
     }
+    const unpinBtn = e.target.closest("[data-home-unpin]");
+    if (unpinBtn) {
+      const id = unpinBtn.dataset.homeUnpin || "";
+      const removed = pins.find((row) => String(row.id) === id);
+      if (!removed) return;
+      const prevPins = pins.slice();
+      pins = pins.filter((row) => String(row.id) !== id);
+      savePins("parking", pins);
+      if (mode === "home") paintHome(lastHomeParks || [], "");
+      onStatus?.("已取消釘選");
+      showToast(removed.name ? `已取消釘選 ${removed.name}` : "已取消釘選", {
+        onAction: () => {
+          pins = prevPins;
+          savePins("parking", pins);
+          if (mode === "home") paintHome(lastHomeParks || [], "");
+          onStatus?.("已復原釘選");
+        },
+      });
+      return;
+    }
     const pin = e.target.closest("[data-park-pin]");
     if (pin) togglePin(pin.dataset.parkPin || "");
   });
@@ -288,7 +341,7 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
     if (!form) return;
     e.preventDefault();
     state.query = form.querySelector("[data-park-q]")?.value || "";
-    search();
+    search({ force: true });
   });
   root.addEventListener("input", (e) => {
     if (!e.target?.matches?.("[data-park-q]")) return;
@@ -301,6 +354,10 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
       if (mode === "home") {
         refreshHome();
         if (!timer) timer = setInterval(refreshHome, 5 * 60 * 1000);
+        if (actionsEl && !freshTimer) {
+          paintFreshness();
+          freshTimer = setInterval(paintFreshness, 1000);
+        }
         return;
       }
       paint();
@@ -310,6 +367,9 @@ export function createParking(root, { mode = "hub", onStatus } = {}) {
     },
     destroy() {
       if (timer) clearInterval(timer);
+      if (freshTimer) clearInterval(freshTimer);
+      timer = null;
+      freshTimer = null;
       unsub();
     },
   };

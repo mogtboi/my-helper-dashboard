@@ -19,6 +19,7 @@ import {
 } from "./busStore.js";
 import { escapeHtml } from "./escapeHtml.js";
 import { freshnessLabel, makeRefreshController } from "./transitUi.js";
+import { showToast } from "./toast.js";
 
 function minsUntil(etaIso, now = Date.now()) {
   if (!etaIso) return null;
@@ -143,7 +144,11 @@ function locateHint(code) {
  * KMB card: one saved row per pin, a detail stop sequence, nearby list, and search.
  * Pins stay in localStorage. Coordinates and the route-stop index stay in memory.
  */
-export function createBus(root, titleEl, { onStatus, onSelectionPersist, actionsEl, onDigest } = {}) {
+export function createBus(
+  root,
+  titleEl,
+  { onStatus, onSelectionPersist, actionsEl, onDigest, idPrefix = "bus" } = {}
+) {
   let selection = null;
   /** Viewed stop; may be unsaved until ★. */
   let current = null;
@@ -177,12 +182,12 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   const actionHost = () => actionsEl || root;
 
   const updateFresh = () => {
-    const el = actionHost().querySelector("#bus-fresh");
+    const el = actionHost().querySelector(`#${idPrefix}-fresh`);
     if (el) el.textContent = freshnessLabel(lastFetchAt);
   };
 
   const updateStar = () => {
-    const btn = actionHost().querySelector("#bus-star-btn");
+    const btn = actionHost().querySelector(`#${idPrefix}-star-btn`);
     if (!btn || !current) return;
     const on = isPinned(selection, current);
     btn.setAttribute("aria-pressed", String(on));
@@ -192,20 +197,20 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   };
 
   const paintActions = () => {
-    const host = actionsEl || document.querySelector("#bus-actions");
+    const host = actionsEl;
     if (!host) return;
     host.innerHTML = `
-      <span class="transit-fresh-label" id="bus-fresh">—</span>
-      <button type="button" class="transit-refresh-btn" id="bus-refresh" aria-label="重新整理">
+      <span class="transit-fresh-label" id="${idPrefix}-fresh">—</span>
+      <button type="button" class="transit-refresh-btn" id="${idPrefix}-refresh" aria-label="重新整理">
         <svg class="transit-refresh-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6a6 6 0 0 1-6 6c-2.62 0-4.83-1.69-5.65-4H4.26C5.13 16.98 8.28 20 12 20c4.42 0 8-3.58 8-8s-3.58-8-8-8z"/>
         </svg>
       </button>
-      <button type="button" class="icon-btn reverse-btn" id="bus-reverse-btn" aria-label="調轉方向">⇄</button>
-      <button type="button" class="icon-btn star-btn" id="bus-star-btn" aria-pressed="false" aria-label="釘選">☆</button>
+      <button type="button" class="icon-btn reverse-btn" id="${idPrefix}-reverse-btn" aria-label="調轉方向">⇄</button>
+      <button type="button" class="icon-btn star-btn" id="${idPrefix}-star-btn" aria-pressed="false" aria-label="釘選">☆</button>
     `;
     makeRefreshController({
-      button: host.querySelector("#bus-refresh"),
+      button: host.querySelector(`#${idPrefix}-refresh`),
       onRefresh: () => refresh(),
     });
     updateStar();
@@ -223,7 +228,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   };
 
   const paintBoardRows = () => {
-    const row = root.querySelector("#bus-board");
+    const row = root.querySelector(`#${idPrefix}-board`);
     if (!row) return;
     const items = selection?.items || [];
     row.innerHTML = items.length
@@ -240,7 +245,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
 
   const typingInSearch = () => {
     const el = document.activeElement;
-    return !!(el && root.contains(el) && el.id === "bus-search-route");
+    return !!(el && root.contains(el) && el.id === `${idPrefix}-search-route`);
   };
 
   const openView = (next, { back } = {}) => {
@@ -264,7 +269,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   };
 
   const paintSequence = () => {
-    const list = root.querySelector("#bus-seq");
+    const list = root.querySelector(`#${idPrefix}-seq`);
     if (!list) return;
     if (!sequence.length) {
       list.innerHTML = `<li class="muted">載入站序…</li>`;
@@ -297,7 +302,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       sequence = named;
       paintSequence();
     } catch (err) {
-      const list = root.querySelector("#bus-seq");
+      const list = root.querySelector(`#${idPrefix}-seq`);
       if (list) list.innerHTML = `<li class="error">${escapeHtml(err.message || "站序載入失敗")}</li>`;
     }
   };
@@ -311,29 +316,29 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
     if (view === "detail" && current) {
       const face = chipLabel(current);
       root.innerHTML = `
-        <button type="button" class="ghost-btn bus-back" id="bus-back">‹ 返回</button>
+        <button type="button" class="ghost-btn bus-back" id="${idPrefix}-back">‹ 返回</button>
         <div class="bus-detail-head">
           <span class="eta-route-badge">${escapeHtml(current.route)}</span>
           <span class="bus-detail-label">${escapeHtml(face)}</span>
-          <button type="button" class="icon-btn reverse-btn" id="bus-detail-reverse" aria-label="調轉方向">⇄</button>
+          <button type="button" class="icon-btn reverse-btn" id="${idPrefix}-detail-reverse" aria-label="調轉方向">⇄</button>
         </div>
-        <div id="bus-detail-eta" class="bus-eta-list"><p class="muted">載入班次…</p></div>
+        <div id="${idPrefix}-detail-eta" class="bus-eta-list"><p class="muted">載入班次…</p></div>
         <p class="bus-seq-label">站序 · 而家站高亮</p>
-        <ol class="bus-seq" id="bus-seq"></ol>
+        <ol class="bus-seq" id="${idPrefix}-seq"></ol>
       `;
       paintActions();
       const cached = etaCache.get(current.id);
-      if (cached) root.querySelector("#bus-detail-eta").innerHTML = detailEtaHtml(cached);
+      if (cached) root.querySelector(`#${idPrefix}-detail-eta`).innerHTML = detailEtaHtml(cached);
       loadSequence();
       return;
     }
     if (view === "near") {
       root.innerHTML = `
-        <button type="button" class="ghost-btn bus-back" id="bus-back">‹ 返回</button>
+        <button type="button" class="ghost-btn bus-back" id="${idPrefix}-back">‹ 返回</button>
         <p class="muted">附近站按距離排。距離只喺呢部機計，唔會儲存。</p>
-        <p class="bus-near-note" id="bus-near-note">${escapeHtml(nearNote || (locatePending ? "定位中…（請喺提示允許定位）" : ""))}</p>
-        <div id="bus-near-list" class="bus-near-list"></div>
-        <button type="button" class="ghost-btn" id="bus-near-retry">再試定位</button>
+        <p class="bus-near-note" id="${idPrefix}-near-note">${escapeHtml(nearNote || (locatePending ? "定位中…（請喺提示允許定位）" : ""))}</p>
+        <div id="${idPrefix}-near-list" class="bus-near-list"></div>
+        <button type="button" class="ghost-btn" id="${idPrefix}-near-retry">再試定位</button>
       `;
       paintActions();
       paintNearList();
@@ -345,13 +350,13 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
         .map((item) => `<button type="button" class="bus-pill" data-recent="${escapeHtml(item)}">${escapeHtml(item)}</button>`)
         .join("");
       root.innerHTML = `
-        <button type="button" class="ghost-btn bus-back" id="bus-back">‹ 返回</button>
-        <input id="bus-search-route" class="bus-route-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="路線號或站名，例如 64K／大埔墟" maxlength="24" aria-label="搜尋路線或站名" value="${draft}" />
+        <button type="button" class="ghost-btn bus-back" id="${idPrefix}-back">‹ 返回</button>
+        <input id="${idPrefix}-search-route" class="bus-route-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="路線號或站名，例如 1A／尖沙咀" maxlength="24" aria-label="搜尋路線或站名" value="${draft}" />
         <div class="bus-recent" aria-label="最近搜尋">${recents || `<span class="muted">最近 5 次搜尋會記低喺呢部機</span>`}</div>
-        <div id="bus-search-variants" class="bus-route-hits"></div>
-        <div id="bus-search-stops"></div>
-        <p class="muted" id="bus-search-status"></p>
-        <button type="button" class="ghost-btn" id="bus-restore-defaults">恢復預設路線</button>
+        <div id="${idPrefix}-search-variants" class="bus-route-hits"></div>
+        <div id="${idPrefix}-search-stops"></div>
+        <p class="muted" id="${idPrefix}-search-status"></p>
+        <button type="button" class="ghost-btn" id="${idPrefix}-restore-defaults">清空常用路線</button>
       `;
       paintActions();
       bindSearch();
@@ -359,11 +364,11 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       return;
     }
     root.innerHTML = `
-      <div class="bus-board" id="bus-board" aria-label="常用巴士"></div>
+      <div class="bus-board" id="${idPrefix}-board" aria-label="常用巴士"></div>
       <p class="muted bus-board-hint">一行一條常用線。點入睇站序。長按或向右滑可取消釘選。</p>
       <div class="bus-chip-tools">
-        <button type="button" class="bus-pill bus-pill-add" id="bus-add-toggle">＋ 查車</button>
-        <button type="button" class="bus-pill bus-near-pill" id="bus-nearby">📍 附近站</button>
+        <button type="button" class="bus-pill bus-pill-add" id="${idPrefix}-add-toggle">＋ 查車</button>
+        <button type="button" class="bus-pill bus-near-pill" id="${idPrefix}-nearby">📍 附近站</button>
       </div>
     `;
     paintActions();
@@ -403,8 +408,8 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   let matchTimer = 0;
 
   const showDirectionStops = async (variant) => {
-    const stopsEl = root.querySelector("#bus-search-stops");
-    const statusEl = root.querySelector("#bus-search-status");
+    const stopsEl = root.querySelector(`#${idPrefix}-search-stops`);
+    const statusEl = root.querySelector(`#${idPrefix}-search-status`);
     if (!stopsEl || !variant) return;
     searchVariant = variant;
     if (statusEl) statusEl.textContent = "載入車站…";
@@ -414,7 +419,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       stopsEl.innerHTML = `
         <div class="bus-search-dirbar">
           <span>${escapeHtml(variant.route)} 往${escapeHtml(variant.destTc || "")}</span>
-          <button type="button" class="reverse-cta" id="bus-search-reverse">⇄ 調轉方向</button>
+          <button type="button" class="reverse-cta" id="${idPrefix}-search-reverse">⇄ 調轉方向</button>
         </div>
         <div class="bus-stop-list">
           ${named
@@ -425,7 +430,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
             .join("")}
         </div>
       `;
-      stopsEl.querySelector("#bus-search-reverse")?.addEventListener("click", () => flipSearchDirection());
+      stopsEl.querySelector(`#${idPrefix}-search-reverse`)?.addEventListener("click", () => flipSearchDirection());
       stopsEl.querySelector(".bus-stop-list")?.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-pick-stop]");
         if (!btn) return;
@@ -442,24 +447,28 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
 
   const flipSearchDirection = async () => {
     if (!searchVariant) return;
-    const all = await fetchRouteCatalog();
-    const other = all.find(
-      (v) =>
-        v.route === searchVariant.route &&
-        v.serviceType === searchVariant.serviceType &&
-        v.bound !== searchVariant.bound
-    );
-    if (!other) {
-      onStatus?.("搵唔到反方向");
-      return;
+    try {
+      const all = await fetchRouteCatalog();
+      const other = all.find(
+        (v) =>
+          v.route === searchVariant.route &&
+          v.serviceType === searchVariant.serviceType &&
+          v.bound !== searchVariant.bound
+      );
+      if (!other) {
+        onStatus?.("搵唔到反方向");
+        return;
+      }
+      await showDirectionStops(other);
+      onStatus?.(`已調轉：往${other.destTc}`);
+    } catch (err) {
+      onStatus?.(err?.message || "路線資料載入失敗");
     }
-    await showDirectionStops(other);
-    onStatus?.(`已調轉：往${other.destTc}`);
   };
 
   const showRoutesAtStop = async (stop) => {
-    const stopsEl = root.querySelector("#bus-search-stops");
-    const statusEl = root.querySelector("#bus-search-status");
+    const stopsEl = root.querySelector(`#${idPrefix}-search-stops`);
+    const statusEl = root.querySelector(`#${idPrefix}-search-status`);
     if (!stopsEl) return;
     if (statusEl) statusEl.textContent = "搵緊途經路線…";
     try {
@@ -484,16 +493,21 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
         const btn = e.target.closest("[data-stop-route]");
         if (!btn) return;
         const [route, boundDir, serviceType] = btn.dataset.stopRoute.split("|");
-        const all = await fetchRouteCatalog();
-        const variant =
-          all.find((v) => v.route === route && v.bound === boundDir && v.serviceType === serviceType) || {
-            route,
-            bound: boundDir,
-            serviceType,
-            destTc: "",
-          };
-        recent = rememberSearch(searchDraft || stop.nameTc);
-        adoptStop(stop, variant);
+        try {
+          const all = await fetchRouteCatalog();
+          const variant =
+            all.find((v) => v.route === route && v.bound === boundDir && v.serviceType === serviceType) || {
+              route,
+              bound: boundDir,
+              serviceType,
+              destTc: "",
+            };
+          recent = rememberSearch(searchDraft || stop.nameTc);
+          adoptStop(stop, variant);
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err?.message || "路線載入失敗";
+          onStatus?.("路線載入失敗");
+        }
       });
       if (statusEl) statusEl.textContent = "點一條線入詳情";
     } catch (err) {
@@ -502,9 +516,9 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   };
 
   const showSearch = async (raw) => {
-    const variantsEl = root.querySelector("#bus-search-variants");
-    const statusEl = root.querySelector("#bus-search-status");
-    const stopsEl = root.querySelector("#bus-search-stops");
+    const variantsEl = root.querySelector(`#${idPrefix}-search-variants`);
+    const statusEl = root.querySelector(`#${idPrefix}-search-status`);
+    const stopsEl = root.querySelector(`#${idPrefix}-search-stops`);
     if (!variantsEl) return;
     const seq = ++matchSeq;
     const query = String(raw || "").trim();
@@ -571,9 +585,9 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
             })
             .join("")
         : `<p class="muted">冇符合嘅車站</p>`;
-      variantsEl.innerHTML = `<p class="bus-group-label">路線</p>${routeHtml}<p class="bus-group-label">車站</p><div class="bus-stop-list" id="bus-stop-hits">${stopHtml}</div>`;
+      variantsEl.innerHTML = `<p class="bus-group-label">路線</p>${routeHtml}<p class="bus-group-label">車站</p><div class="bus-stop-list" id="${idPrefix}-stop-hits">${stopHtml}</div>`;
       if (stopsEl) stopsEl.innerHTML = "";
-      variantsEl.querySelector("#bus-stop-hits")?.addEventListener("click", (e) => {
+      variantsEl.querySelector(`#${idPrefix}-stop-hits`)?.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-pick-named]");
         if (!btn) return;
         const stop = stopHits.find((row) => row.stopId === btn.dataset.pickNamed);
@@ -587,8 +601,8 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   };
 
   const bindSearch = () => {
-    const input = root.querySelector("#bus-search-route");
-    const variantsEl = root.querySelector("#bus-search-variants");
+    const input = root.querySelector(`#${idPrefix}-search-route`);
+    const variantsEl = root.querySelector(`#${idPrefix}-search-variants`);
     input?.addEventListener("input", () => {
       searchDraft = input.value;
       window.clearTimeout(matchTimer);
@@ -598,13 +612,19 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       const btn = e.target.closest("[data-pick-dir]");
       if (!btn) return;
       const [route, boundDir, serviceType] = btn.dataset.pickDir.split("|");
-      const all = await fetchRouteCatalog();
-      const variant = all.find(
-        (v) => v.route === route && v.bound === boundDir && v.serviceType === serviceType
-      );
-      if (!variant) return;
-      recent = rememberSearch(searchDraft);
-      showDirectionStops(variant);
+      try {
+        const all = await fetchRouteCatalog();
+        const variant = all.find(
+          (v) => v.route === route && v.bound === boundDir && v.serviceType === serviceType
+        );
+        if (!variant) return;
+        recent = rememberSearch(searchDraft);
+        showDirectionStops(variant);
+      } catch (err) {
+        const statusEl = root.querySelector(`#${idPrefix}-search-status`);
+        if (statusEl) statusEl.textContent = err?.message || "路線載入失敗";
+        onStatus?.("路線載入失敗");
+      }
     });
     root.querySelector(".bus-recent")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-recent]");
@@ -613,21 +633,21 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       searchDraft = input.value;
       showSearch(searchDraft);
     });
-    root.querySelector("#bus-restore-defaults")?.addEventListener("click", () => {
+    root.querySelector(`#${idPrefix}-restore-defaults`)?.addEventListener("click", () => {
       const next = clearBusSelection();
       persist(next);
-      current = next.items[0];
+      current = next.items[0] || null;
       view = "board";
       searchDraft = "";
       paintShell();
       refresh();
-      onStatus?.("已恢復預設路線");
+      onStatus?.("已清空常用路線");
     });
   };
 
   const paintNearList = () => {
-    const host = root.querySelector("#bus-near-list");
-    const note = root.querySelector("#bus-near-note");
+    const host = root.querySelector(`#${idPrefix}-near-list`);
+    const note = root.querySelector(`#${idPrefix}-near-note`);
     if (note) note.textContent = nearNote;
     if (!host) return;
     if (!nearStops.length) {
@@ -669,7 +689,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
         paintNearList();
       });
     }
-    const box = root.querySelector("#bus-detail-eta");
+    const box = root.querySelector(`#${idPrefix}-detail-eta`);
     if (view !== "detail" || !box || !current) return;
     const seq = ++refreshSeq;
     try {
@@ -678,7 +698,7 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       if (!current.destName && eta.items[0]?.dest) current.destName = eta.items[0].dest;
       etaCache.set(current.id, eta);
       if (view === "detail") {
-        const live = root.querySelector("#bus-detail-eta");
+        const live = root.querySelector(`#${idPrefix}-detail-eta`);
         if (live) live.innerHTML = detailEtaHtml(eta);
       }
       lastFetchAt = Date.now();
@@ -694,21 +714,32 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
 
   const samplePinned = async () => {
     const seq = ++pinSeq;
-    const items = (selection?.items || []).slice(0, 8);
-    const rows = await Promise.all(
-      items.map(async (it) => {
+    const items = selection?.items || [];
+    const rows = new Array(items.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < items.length) {
+        const idx = cursor++;
+        const it = items[idx];
         try {
           const eta = await loadEtaRows(it.stopId, it.route, it.serviceType || "1", it.bound);
           etaCache.set(it.id, eta);
           const mins = eta.items?.[0]?.mins;
-          if (mins == null) return null;
+          if (mins == null) {
+            rows[idx] = null;
+            continue;
+          }
           const dest = it.destName || eta.items[0].dest || "";
-          return { mins, text: `${it.route} 往${dest} ${etaWhen(mins)}`.replace(/\s+/g, " ").trim() };
+          rows[idx] = {
+            mins,
+            text: `${it.route} 往${dest} ${etaWhen(mins)}`.replace(/\s+/g, " ").trim(),
+          };
         } catch {
-          return null;
+          rows[idx] = null;
         }
-      })
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, items.length) }, () => worker()));
     if (seq !== pinSeq) return;
     soonest = rows.filter(Boolean).sort((a, b) => a.mins - b.mins)[0] || null;
     if (view === "board") paintBoardRows();
@@ -812,6 +843,9 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
     const it = (selection?.items || []).find((row) => row.id === id) || (current?.id === id ? current : null);
     if (!it) return;
     const was = isPinned(selection, it);
+    const snapshot = was ? structuredClone(selection) : null;
+    const prevCurrent = current ? { ...current } : null;
+    const label = String(it.route || it.orig || "").trim();
     persist(togglePinned(selection, it));
     if (!was) {
       it.id = watchId(it);
@@ -822,6 +856,20 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
     updateStar();
     if (view === "board") paintBoardRows();
     onStatus?.(was ? "已取消釘選" : "已釘選到常用");
+    if (was && snapshot) {
+      showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
+        onAction: () => {
+          persist(snapshot);
+          current = prevCurrent;
+          updateStar();
+          if (view === "board") {
+            paintBoardRows();
+            samplePinned();
+          }
+          onStatus?.("已復原釘選");
+        },
+      });
+    }
   };
 
   let suppressClick = false;
@@ -832,22 +880,22 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       suppressClick = false;
       return;
     }
-    if (e.target.closest("#bus-back")) {
+    if (e.target.closest(`#${idPrefix}-back`)) {
       view = backView === view ? "board" : backView || "board";
       if (view !== "search" && view !== "near" && view !== "detail") view = "board";
       paintShell();
       if (view === "detail") refresh();
       return;
     }
-    if (e.target.closest("#bus-nearby") || e.target.closest("#bus-near-retry")) {
+    if (e.target.closest(`#${idPrefix}-nearby`) || e.target.closest(`#${idPrefix}-near-retry`)) {
       locateNearest();
       return;
     }
-    if (e.target.closest("#bus-add-toggle")) {
+    if (e.target.closest(`#${idPrefix}-add-toggle`)) {
       backView = "board";
       view = "search";
       paintShell();
-      root.querySelector("#bus-search-route")?.focus();
+      root.querySelector(`#${idPrefix}-search-route`)?.focus();
       return;
     }
     const seqBtn = e.target.closest("[data-seq-stop]");
@@ -891,25 +939,47 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
   const onDocClick = (e) => {
     const host = actionHost();
     if (!host.contains(e.target) && !root.contains(e.target)) return;
-    if (e.target.closest("#bus-reverse-btn") || e.target.closest("#bus-detail-reverse")) {
+    if (e.target.closest(`#${idPrefix}-reverse-btn`) || e.target.closest(`#${idPrefix}-detail-reverse`)) {
       e.preventDefault();
       reverseDirection();
       return;
     }
-    if (e.target.closest("#bus-star-btn")) {
+    if (e.target.closest(`#${idPrefix}-star-btn`)) {
       e.preventDefault();
-      if (!current) return;
+      if (!current) {
+        onStatus?.("先點入一條路線");
+        return;
+      }
       const was = isPinned(selection, current);
+      const snapshot = was ? structuredClone(selection) : null;
+      const prevCurrent = { ...current };
+      const label = String(prevCurrent.route || prevCurrent.orig || "").trim();
       persist(togglePinned(selection, current));
       if (!was) current.id = watchId(current);
       updateStar();
       if (view === "board") paintBoardRows();
       onStatus?.(was ? "已取消釘選" : "已釘選到常用");
+      if (was && snapshot) {
+        showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
+          onAction: () => {
+            persist(snapshot);
+            current = prevCurrent;
+            updateStar();
+            if (view === "board") {
+              paintBoardRows();
+              samplePinned();
+            }
+            onStatus?.("已復原釘選");
+          },
+        });
+      }
     }
   };
 
   const onVis = () => {
-    if (document.visibilityState === "visible" && (!lastFetchAt || Date.now() - lastFetchAt > 20000)) {
+    if (document.visibilityState !== "visible") return;
+    if (!root.isConnected || root.closest("[hidden]")) return;
+    if (!lastFetchAt || Date.now() - lastFetchAt > 20000) {
       refresh();
     }
   };
@@ -928,21 +998,29 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
       root.addEventListener("click", onClick);
       document.addEventListener("click", onDocClick);
       document.addEventListener("visibilitychange", onVis);
+      let pressStart = null;
       root.addEventListener("pointerdown", (e) => {
         const row = e.target.closest("[data-watch]");
         if (!row) return;
         const id = row.dataset.watch;
+        pressStart = { x: e.clientX, y: e.clientY };
         window.clearTimeout(pressTimer);
         pressTimer = window.setTimeout(() => {
           suppressClick = true;
+          pressStart = null;
           toggleRowPin(id);
         }, 560);
       });
-      const clearPress = () => window.clearTimeout(pressTimer);
+      const clearPress = () => {
+        window.clearTimeout(pressTimer);
+        pressStart = null;
+      };
       root.addEventListener("pointerup", clearPress);
       root.addEventListener("pointercancel", clearPress);
+      root.addEventListener("pointerleave", clearPress);
       root.addEventListener("pointermove", (e) => {
-        if (Math.abs(e.movementX) > 8 || Math.abs(e.movementY) > 8) clearPress();
+        if (!pressStart) return;
+        if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) clearPress();
       });
       let swipe = null;
       root.addEventListener(
@@ -975,7 +1053,10 @@ export function createBus(root, titleEl, { onStatus, onSelectionPersist, actions
     setSelection(initial);
     if (timer) clearInterval(timer);
     if (freshTimer) clearInterval(freshTimer);
-    timer = setInterval(refresh, 45000);
+    timer = setInterval(() => {
+      if (!root.isConnected || root.closest("[hidden]")) return;
+      refresh();
+    }, 45000);
     freshTimer = setInterval(updateFresh, 1000);
   };
 

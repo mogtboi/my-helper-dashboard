@@ -1,5 +1,7 @@
 import { escapeHtml } from "./escapeHtml.js";
-import { loadPins, savePins, subscribePins } from "./transitStore.js";
+import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
+import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
+import { showToast } from "./toast.js";
 
 const GMB_BASE = "https://data.etagmb.gov.hk";
 const REGIONS = [
@@ -34,7 +36,7 @@ function etaText(row) {
   return remark || "暫無班次";
 }
 
-export function createGmb(root, { mode = "hub", onStatus } = {}) {
+export function createGmb(root, { mode = "hub", actionsEl = null, onStatus } = {}) {
   const state = {
     region: "KLN",
     query: "",
@@ -50,6 +52,23 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
   let pins = loadPins("gmb");
   let homeEtas = {};
   let timer = null;
+  let lastHomeFetchAt = 0;
+  let freshTimer = null;
+  let freshLabelEl = null;
+
+  const paintFreshness = () => {
+    if (freshLabelEl) freshLabelEl.textContent = freshnessLabel(lastHomeFetchAt);
+  };
+
+  if (mode === "home" && actionsEl) {
+    actionsEl.innerHTML = freshnessBarHtml("gmb");
+    freshLabelEl = actionsEl.querySelector("#gmb-fresh");
+    makeRefreshController({
+      button: actionsEl.querySelector("#gmb-refresh"),
+      onRefresh: () => refreshHome(),
+    });
+  }
+
   const unsub = subscribePins("gmb", (next) => {
     pins = next;
     if (mode === "home") refreshHome();
@@ -71,8 +90,12 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
             ? rows.map((row) => `<li>${escapeHtml(etaText(row))}</li>`).join("")
             : `<li>暫時冇班次</li>`
           : `<li class="muted">載入到站…</li>`;
+        const id = pinId(pin);
         return `<article class="transit-pin">
-          <h3>${escapeHtml(pin.routeCode)} ${escapeHtml(pin.orig || "")} → ${escapeHtml(pin.dest || "")}</h3>
+          <div class="transit-pin-head">
+            <h3>${escapeHtml(pin.routeCode)} ${escapeHtml(pin.orig || "")} → ${escapeHtml(pin.dest || "")}</h3>
+            <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.routeCode || "")}">✕</button>
+          </div>
           <p>${escapeHtml(pin.name || "")}</p>
           <ul class="transit-etas">${body}</ul>
         </article>`;
@@ -81,8 +104,11 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
   };
 
   const refreshHome = async () => {
+    if (mode === "home" && (!root.isConnected || root.closest("[hidden]"))) return;
     paintHome();
+    if (!pins.length) return;
     const next = {};
+    let anyOk = false;
     await Promise.all(
       pins.map(async (pin) => {
         const url = `${GMB_BASE}/eta/route-stop/${encodeURIComponent(pin.routeId)}/${encodeURIComponent(pin.routeSeq)}/${encodeURIComponent(pin.stopSeq)}`;
@@ -91,13 +117,18 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
           next[pinId(pin)] = [{ remarks_tc: res.message || "到站資料暫無" }];
           return;
         }
+        anyOk = true;
         const eta = res.data?.data?.eta;
         next[pinId(pin)] = Array.isArray(eta) ? eta.slice(0, 3) : [];
       })
     );
     homeEtas = next;
+    if (anyOk) {
+      lastHomeFetchAt = Date.now();
+      paintFreshness();
+    }
     paintHome();
-    if (pins.length) onStatus?.("專線小巴已更新");
+    onStatus?.("專線小巴已更新");
   };
 
   const paint = () => {
@@ -245,12 +276,36 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
     };
     const id = pinId(pin);
     const exists = pins.some((row) => pinId(row) === id);
+    if (!exists && pins.length >= MAX_PINS) {
+      onStatus?.(`最多釘選 ${MAX_PINS} 個，請先取消舊釘選`);
+      return;
+    }
     pins = exists ? pins.filter((row) => pinId(row) !== id) : [...pins, pin];
     savePins("gmb", pins);
     paint();
   };
 
   root.addEventListener("click", (e) => {
+    const unpinBtn = e.target.closest("[data-home-unpin]");
+    if (unpinBtn) {
+      const id = unpinBtn.dataset.homeUnpin || "";
+      const removed = pins.find((row) => pinId(row) === id);
+      if (!removed) return;
+      const prevPins = pins.slice();
+      pins = pins.filter((row) => pinId(row) !== id);
+      savePins("gmb", pins);
+      if (mode === "home") paintHome();
+      onStatus?.("已取消釘選");
+      const label = `${removed.routeCode || ""} ${removed.name || ""}`.trim();
+      showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
+        onAction: () => {
+          pins = prevPins;
+          savePins("gmb", pins);
+          onStatus?.("已復原釘選");
+        },
+      });
+      return;
+    }
     const region = e.target.closest("[data-gmb-region]");
     if (region) {
       state.region = region.dataset.gmbRegion || "KLN";
@@ -285,6 +340,10 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
       if (mode === "home") {
         refreshHome();
         if (!timer) timer = setInterval(refreshHome, 60000);
+        if (actionsEl && !freshTimer) {
+          paintFreshness();
+          freshTimer = setInterval(paintFreshness, 1000);
+        }
         return;
       }
       paint();
@@ -294,6 +353,9 @@ export function createGmb(root, { mode = "hub", onStatus } = {}) {
     },
     destroy() {
       if (timer) clearInterval(timer);
+      if (freshTimer) clearInterval(freshTimer);
+      timer = null;
+      freshTimer = null;
       unsub();
     },
   };

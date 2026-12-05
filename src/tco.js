@@ -177,13 +177,13 @@ export function createTco(root) {
         <div class="tco-sec-body">
           <label class="tco-field">
             <span class="tco-field-top"><span>月租車位</span><b>$/月</b></span>
-            <input type="number" id="input-monthly-parking" value="3600" min="1000" max="8000" step="100" />
-            <input type="range" id="slider-monthly-parking" class="emerald" min="1000" max="8000" step="100" value="3600" />
+            <input type="number" id="input-monthly-parking" value="3600" min="0" max="8000" step="100" />
+            <input type="range" id="slider-monthly-parking" class="emerald" min="0" max="8000" step="100" value="3600" />
           </label>
           <label class="tco-field">
             <span class="tco-field-top"><span>時租泊車 + 隧道／過海</span><b>$/月</b></span>
-            <input type="number" id="input-hourly-tunnel" value="1800" min="300" max="7000" step="100" />
-            <input type="range" id="slider-hourly-tunnel" class="emerald" min="300" max="7000" step="100" value="1800" />
+            <input type="number" id="input-hourly-tunnel" value="1800" min="0" max="7000" step="100" />
+            <input type="range" id="slider-hourly-tunnel" class="emerald" min="0" max="7000" step="100" value="1800" />
           </label>
           <label class="tco-field">
             <span class="tco-field-top"><span>每月行駛里數</span><b id="summary-yearly-km">—</b></span>
@@ -256,7 +256,7 @@ export function createTco(root) {
           <div class="tco-tax-row">
             <div>
               <strong>公司名義／業務用途扣稅</strong>
-              <p class="muted">首年 60% 初期免稅額 + 每年 30% 折舊免稅額（簡化模型）</p>
+              <p class="muted">EV 首年 100% 資本免稅額；油車首年 60% 初期 + 每年 30% 折舊免稅額（賣車計入 balancing charge）</p>
             </div>
             <label class="tco-switch">
               <input type="checkbox" id="toggle-corp-tax" />
@@ -406,7 +406,9 @@ export function createTco(root) {
       let buyCum = result.down;
       const buySeries = result.years.map((y, idx) => {
         buyCum += y.buyOut;
-        const net = buyCum - (idx === result.years.length - 1 ? result.resale : 0);
+        const net =
+          buyCum +
+          (idx === result.years.length - 1 ? (result.loanPayoff || 0) - result.resale : 0);
         return Math.round(net);
       });
       const investSeries = result.years.map((y) => Math.round(y.investBalance || 0));
@@ -443,13 +445,17 @@ export function createTco(root) {
       let evCum = result.down;
       const evSeries = result.years.map((y, idx) => {
         evCum += y.buyOut;
-        return Math.round(evCum - (idx === result.years.length - 1 ? result.resale : 0));
+        return Math.round(
+          evCum +
+            (idx === result.years.length - 1 ? (result.loanPayoff || 0) - result.resale : 0)
+        );
       });
       let iceCum = (num("#input-ice-comp-price") * num("#input-downpayment")) / 100;
       const iceSeries = result.years.map((y, idx) => {
         iceCum += y.iceOut || 0;
-        const iceResale = idx === result.years.length - 1 ? result.iceResale : 0;
-        return Math.round(iceCum - iceResale);
+        const iceTerminal =
+          idx === result.years.length - 1 ? (result.iceLoanPayoff || 0) - result.iceResale : 0;
+        return Math.round(iceCum + iceTerminal);
       });
       datasets = [
         {
@@ -470,6 +476,21 @@ export function createTco(root) {
       ];
     }
 
+    const isLight = document.documentElement.dataset.theme === "light";
+    const tickColor = isLight ? "#4e6157" : "#9aa8a0";
+    const gridColor = isLight ? "rgba(18, 34, 26, 0.1)" : "rgba(255, 255, 255, 0.06)";
+
+    if (chart && chart.canvas === canvas) {
+      chart.data.labels = labels;
+      chart.data.datasets = datasets;
+      chart.options.plugins.legend.labels.color = tickColor;
+      chart.options.scales.x.ticks.color = tickColor;
+      chart.options.scales.x.grid.color = gridColor;
+      chart.options.scales.y.ticks.color = tickColor;
+      chart.options.scales.y.grid.color = gridColor;
+      chart.update("none");
+      return;
+    }
     if (chart) chart.destroy();
     chart = new Chart(canvas.getContext("2d"), {
       type: "line",
@@ -479,20 +500,20 @@ export function createTco(root) {
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            labels: { color: "#9aa8a0", boxWidth: 12, font: { size: 11 } },
+            labels: { color: tickColor, boxWidth: 12, font: { size: 11 } },
           },
         },
         scales: {
           x: {
-            ticks: { color: "#9aa8a0", maxRotation: 0 },
-            grid: { color: "rgba(255,255,255,0.06)" },
+            ticks: { color: tickColor, maxRotation: 0 },
+            grid: { color: gridColor },
           },
           y: {
             ticks: {
-              color: "#9aa8a0",
+              color: tickColor,
               callback: (v) => `${Math.round(v / 10000)}萬`,
             },
-            grid: { color: "rgba(255,255,255,0.06)" },
+            grid: { color: gridColor },
           },
         },
       },
@@ -564,28 +585,34 @@ export function createTco(root) {
     if (result.mode === "buyVsTransport") {
       $("#kpi1-title").textContent = `${horizon}年買車「真實總淨成本」(TCO)`;
       $("#kpi1-main-val").textContent = fmtHK(result.buyNetTco);
-      $("#kpi1-badge").textContent = `${powertrain} 總淨開支`;
+      $("#kpi1-badge").textContent =
+        result.loanPayoff > 0 ? `${powertrain} 總淨開支（含清還車貸尾數）` : `${powertrain} 總淨開支`;
       $("#kpi1-sub1").textContent = `${fmtHK(result.monthlyAvg)} /月`;
       $("#kpi1-sub2").textContent = `$${result.perKm.toFixed(2)} /km`;
       $("#kpi1-sub3").textContent = fmtHK(result.resale);
 
-      $("#kpi2-title").textContent = `${horizon}年貸款本金機會成本投資期末結餘`;
+      $("#kpi2-title").textContent = `${horizon}年唔買車：差額投資期末結餘`;
       $("#kpi2-main-val").textContent = fmtHK(result.investFinal);
-      $("#kpi2-badge").textContent = "月結模擬（車價−首期）";
+      $("#kpi2-badge").textContent = `首期＋月省開支複利（投資回報 ${fmtHK(result.investGain)}）`;
       $("#kpi2-sub1").textContent = `搭車總開支 ${fmtHK(result.transportTotalSpend)}`;
 
-      const ahead = result.gap; // buyNet - transport + invest
-      // Positive ahead means not-buying financial position is better by that amount
-      $("#kpi3-title").textContent = "相對優勢（機會投資結餘 − 買車淨成本 + 搭車開支調整）";
+      const ahead = result.gap; // buyNet - transport + investGain
+      const sameAhead = Math.round(ahead) === 0;
+      $("#kpi3-title").textContent = "相對優勢（買車淨成本 − 搭車開支 + 投資回報）";
       $("#kpi3-main-val").textContent = fmtHK(ahead);
-      $("#kpi3-badge").textContent = ahead >= 0 ? "搭車較着數" : "買車較着數";
-      $("#kpi3-note").textContent =
-        ahead >= 0
+      $("#kpi3-badge").textContent = sameAhead ? "兩者成本相同" : ahead > 0 ? "搭車較着數" : "買車較着數";
+      $("#kpi3-note").textContent = sameAhead
+        ? "模擬期末，買車同搭車＋投資財務淨結果相若。"
+        : ahead > 0
           ? `模擬期末，搭車+投資組合相對買車淨成本着數約 ${fmtHK(ahead)}。`
           : `模擬期末，買車路徑相對着數約 ${fmtHK(-ahead)}（未計方便／時間價值）。`;
-      $("#kpi4-main-val").textContent = ahead >= 0 ? "傾向搭車 + 投資" : "傾向買車自駕";
+      $("#kpi4-main-val").textContent = sameAhead
+        ? "兩者財務相若"
+        : ahead > 0
+          ? "傾向搭車 + 投資"
+          : "傾向買車自駕";
       $("#kpi4-note").textContent =
-        "已計折舊殘值、上會利息、養車同（可選）公司扣稅；實際仲有時間、方便同風險。";
+        "已計折舊殘值、上會利息／尾數、養車同（可選）公司扣稅；實際仲有時間、方便同風險。";
     } else {
       $("#kpi1-title").textContent = `${horizon}年 EV 真實總淨成本`;
       $("#kpi1-main-val").textContent = fmtHK(result.buyNetTco);

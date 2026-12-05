@@ -363,6 +363,7 @@ function renderCards(list, { perCardTime = false } = {}) {
 export function createTraffic(root, { onStatus, onItems } = {}) {
   let timer = null;
   let last = null;
+  let lastFetchAt = 0;
   let activeRegion = "all";
 
   const paint = (items, err, meta = {}) => {
@@ -433,6 +434,7 @@ export function createTraffic(root, { onStatus, onItems } = {}) {
       const xml = await fetchXml(PRIMARY_URL);
       const items = parseDataOneXml(xml);
       last = { items, source: "data.one.gov.hk／運輸署" };
+      lastFetchAt = Date.now();
       paint(items, null, last);
       onItems?.(items);
       onStatus?.("交通消息已更新");
@@ -444,6 +446,7 @@ export function createTraffic(root, { onStatus, onItems } = {}) {
       const xml = await fetchXml(FALLBACK_URL);
       const items = parseTdXml(xml);
       last = { items, source: "td.gov.hk" };
+      lastFetchAt = Date.now();
       paint(items, err ? `主來源失敗（${err}），已用後備` : null, last);
       onItems?.(items);
       onStatus?.(err ? "交通消息（後備來源）" : "交通消息已更新");
@@ -461,7 +464,10 @@ export function createTraffic(root, { onStatus, onItems } = {}) {
   };
 
   const onVis = () => {
-    if (document.visibilityState === "visible") refresh();
+    if (document.visibilityState !== "visible") return;
+    if (!lastFetchAt || Date.now() - lastFetchAt > 60 * 1000) {
+      refresh();
+    }
   };
 
   const destroy = () => {

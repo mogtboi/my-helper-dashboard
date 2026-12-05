@@ -1,31 +1,13 @@
 /** Device-local bus watches. Never sent to a server. Coordinates are never stored. */
-export const BUS_STORAGE_KEY = "lam-tsuen-dashboard.bus.v1";
+export const BUS_STORAGE_KEY = "my-helper.bus.v1";
 
-function watch(route, bound, serviceType, stopId, stopName, destName) {
-  return {
-    id: `${route}::${stopId}::${bound}`,
-    route,
-    bound,
-    serviceType,
-    stopId,
-    stopName,
-    destName,
-  };
-}
-
-/** Default 64K watches (較寮下／坑下甫，兩向). */
+/** Empty default bus watches until the user adds routes on this device. */
 export function defaultBusItems() {
-  return [
-    watch("64K", "inbound", "1", "0B786699889F0AEB", "較寮下", "元朗"),
-    watch("64K", "outbound", "1", "DC6749D20ED5C948", "較寮下", "大埔墟"),
-    watch("64K", "inbound", "1", "A53F6592C4173B4E", "坑下甫", "元朗"),
-    watch("64K", "outbound", "1", "BCC83D8C953DC504", "坑下甫", "大埔墟"),
-  ];
+  return [];
 }
 
 export function defaultBusSelection() {
-  const items = defaultBusItems();
-  return { version: 2, items, activeId: items[0].id };
+  return { version: 2, items: [], activeId: null };
 }
 
 function destFromLabel(label) {
@@ -114,7 +96,11 @@ export function loadBusSelection() {
     const parsed = JSON.parse(raw);
     const next = migrateBusSelection(parsed);
     if (parsed?.version !== 2) {
-      localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+      try {
+        localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode / quota */
+      }
     }
     return next;
   } catch {
@@ -128,13 +114,21 @@ export function saveBusSelection(selection) {
     ? selection.activeId
     : items[0]?.id || null;
   const next = { version: 2, items, activeId };
-  localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   return next;
 }
 
 export function clearBusSelection() {
   const next = defaultBusSelection();
-  localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(BUS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / quota */
+  }
   return next;
 }
 
