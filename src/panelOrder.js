@@ -6,6 +6,7 @@ export const DEFAULT_PANEL_ORDER = [
   "clock",
   "weather",
   "holiday",
+  "notes",
   "bus",
   "mtr",
   "gmb",

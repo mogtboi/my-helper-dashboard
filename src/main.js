@@ -30,8 +30,17 @@ import {
 } from "./prefsStore.js";
 import { createDrawer } from "./drawer.js";
 import { createFxPage } from "./fxPage.js";
+import { createNotes } from "./notes.js";
 import { loadPins, savePins } from "./transitStore.js";
 import { showToast } from "./toast.js";
+import {
+  SCENES,
+  loadCommute,
+  setCommuteScene,
+  subscribeCommute,
+  notifyCommute,
+} from "./commuteStore.js";
+import { makeRefreshController } from "./transitUi.js";
 
 const app = document.querySelector("#app");
 
@@ -58,7 +67,15 @@ app.innerHTML = `
   </header>
 
   <div id="view-home" class="app-view">
-    <div id="morning-line" class="morning-line" aria-live="polite"><span class="skel-line is-short"></span></div>
+    <div class="home-top-bar">
+      <div id="morning-line" class="morning-line" aria-live="polite"><span class="skel-line is-short"></span></div>
+      <button type="button" class="transit-refresh-btn home-refresh-all" id="home-refresh-all" aria-label="全部重新整理" title="全部重新整理">
+        <svg class="transit-refresh-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6a6 6 0 0 1-6 6c-2.62 0-4.83-1.69-5.65-4H4.26C5.13 16.98 8.28 20 12 20c4.42 0 8-3.58 8-8s-3.58-8-8-8z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="commute-bar" id="commute-bar" role="group" aria-label="通勤場景切換"></div>
     <div id="home-traffic" class="home-traffic" hidden></div>
 
     <div id="panel-stack" class="panel-stack">
@@ -78,6 +95,7 @@ app.innerHTML = `
 
       ${panelShell("weather", "weather-title", "天氣", "weather-root")}
       ${panelShell("holiday", "holiday-title", "公眾假期", "holiday-root")}
+      ${panelShell("notes", "notes-title", "快速筆記", "notes-root", "panel-notes")}
       ${panelShell("bus", "bus-title", "巴士", "bus-root", "panel-bus", "bus-actions")}
       ${panelShell("mtr", "mtr-title", "港鐵", "mtr-root")}
       ${panelShell("gmb", "gmb-title", "專線小巴", "gmb-root", "panel-gmb", "gmb-actions")}
@@ -198,14 +216,73 @@ let arcadeReady = false;
 
 const bottomTabs = document.querySelector("#bottom-tabs");
 
+const SHORTCUT_META = {
+  fx: {
+    label: "外幣",
+    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15v1.5h-2V17a3.2 3.2 0 0 1-2.5-1.5l1.3-.8A1.8 1.8 0 0 0 12 15.6c.8 0 1.4-.4 1.4-1s-.4-.9-1.6-1.2c-1.8-.4-2.9-1.1-2.9-2.6a2.6 2.6 0 0 1 2.1-2.5V6.5h2v1.7a3 3 0 0 1 2.1 1.3l-1.3.8a1.6 1.6 0 0 0-1.4-.7c-.8 0-1.3.4-1.3.9s.4.8 1.6 1.1c1.8.5 2.9 1.1 2.9 2.7a2.6 2.6 0 0 1-2 2.7z"/></svg>`,
+  },
+  tco: {
+    label: "買車",
+    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18.9 6c-.2-.6-.8-1-1.4-1H6.5c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.8 7h10.3l1.1 3.5H5.8L6.8 7zM19 16H5v-3.5h14V16zM7.5 14a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zm9 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>`,
+  },
+  traffic: {
+    label: "路況",
+    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>`,
+  },
+  arcade: {
+    label: "Arcade",
+    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4-3a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>`,
+  },
+};
+
+const activeShortcut = () => {
+  const id = appearance?.shortcut;
+  return id && SHORTCUT_META[id] ? id : null;
+};
+
 const syncBottomTabs = (name) => {
-  const tab = name === "home" ? "home" : name === "transit" ? "transit" : "more";
+  const sc = activeShortcut();
+  const tab =
+    name === "home"
+      ? "home"
+      : name === "transit"
+        ? "transit"
+        : sc && name === sc
+          ? sc
+          : "more";
   bottomTabs?.querySelectorAll(".bottom-tab").forEach((btn) => {
     const on = btn.dataset.tab === tab;
     btn.setAttribute("aria-current", on ? "page" : "false");
     btn.classList.toggle("is-active", on);
   });
 };
+
+const renderBottomTabs = () => {
+  if (!bottomTabs) return;
+  const sc = activeShortcut();
+  const scHtml = sc
+    ? `<button type="button" class="bottom-tab" data-tab="${sc}">${SHORTCUT_META[sc].icon}<span>${SHORTCUT_META[sc].label}</span></button>`
+    : "";
+  bottomTabs.dataset.cols = sc ? "4" : "3";
+  bottomTabs.innerHTML = `
+    <button type="button" class="bottom-tab" data-tab="home" aria-current="page">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3.2 3.5 10.2V21h6.2v-6.1h4.6V21h6.2V10.2L12 3.2z"/></svg>
+      <span>主頁</span>
+    </button>
+    <button type="button" class="bottom-tab" data-tab="transit">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"/></svg>
+      <span>交通</span>
+    </button>
+    ${scHtml}
+    <button type="button" class="bottom-tab" data-tab="more">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 7h16v2H4V7zm0 4h16v2H4v-2zm0 4h16v2H4v-2z"/></svg>
+      <span>更多</span>
+    </button>
+  `;
+  syncBottomTabs(document.body.dataset.view || "home");
+};
+
+renderBottomTabs();
 
 const showView = (name, { syncHash = true, push = false } = {}) => {
   const next = VALID_VIEWS.has(name) ? name : "home";
@@ -431,15 +508,43 @@ const openTco = () => {
     });
 };
 
-const refreshEnabledHome = (next = moduleEnabled) => {
+const refreshEnabledHome = (next = moduleEnabled, { force = false } = {}) => {
   if (next.weather !== false) weather.refresh();
   if (next.holiday !== false) holiday.refresh();
   if (next.bus !== false) bus.refresh();
-  if (next.mtr !== false) mtr.refresh();
+  if (next.mtr !== false) mtr.refresh({ force });
   if (next.gmb !== false) gmbHome.refresh();
   if (next.citybus !== false) citybusHome.refresh();
   if (next.parking !== false) parkingHome.refresh();
 };
+
+makeRefreshController({
+  button: document.querySelector("#home-refresh-all"),
+  cooldownMs: 2000,
+  onRefresh: () => {
+    refreshEnabledHome(moduleEnabled, { force: true });
+    traffic.refresh();
+    setNet("全部資料已重新整理");
+  },
+});
+
+const commuteBar = document.querySelector("#commute-bar");
+const paintCommuteBar = (state = loadCommute()) => {
+  if (!commuteBar) return;
+  commuteBar.innerHTML = SCENES.map(
+    (s) =>
+      `<button type="button" class="commute-btn" data-commute-scene="${s.id}" aria-pressed="${state.scene === s.id ? "true" : "false"}">${escapeHtml(s.label)}</button>`
+  ).join("");
+};
+paintCommuteBar();
+subscribeCommute((next) => paintCommuteBar(next));
+commuteBar?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-commute-scene]");
+  if (!btn) return;
+  const next = setCommuteScene(btn.dataset.commuteScene);
+  const lbl = SCENES.find((s) => s.id === next.scene)?.label || "全部";
+  setNet(`通勤場景：${lbl}`);
+});
 
 const openTransitMode = (modeId) => {
   activateView("transit", { push: true });
@@ -560,6 +665,10 @@ const activateView = (name, { push = true, syncHash = true, refreshHome = false 
   }
 };
 
+const notes = createNotes(document.querySelector("#notes-root"), {
+  onStatus: setNet,
+});
+
 const drawer = createDrawer({
   root: document.querySelector("#drawer-root"),
   getEnabled: () => moduleEnabled,
@@ -577,7 +686,10 @@ const drawer = createDrawer({
   setAppearance: (next) => {
     appearance = next;
   },
-  onAppearanceChange: () => setNet("外觀已更新（本機）"),
+  onAppearanceChange: () => {
+    renderBottomTabs();
+    setNet("外觀已更新（本機）");
+  },
   onOpenSettings: (focus = "bus") => settings.open(focus),
   onNavigateHome: () => activateView("home", { push: true, refreshHome: true }),
   onNavigateTraffic: () => activateView("traffic", { push: true }),
@@ -593,11 +705,14 @@ const drawer = createDrawer({
     moduleEnabled = loadModuleEnabled();
     appearance = loadAppearance();
     applyAppearance(appearance);
+    renderBottomTabs();
     reorder.applyOrder(loadPanelOrder());
     collapsedPanels = loadCollapsedPanels();
     applyVisibility();
     applyCollapsed();
     transitHub.refreshToggles();
+    notifyCommute();
+    notes.reload();
 
     const nextPlace = loadWeatherPlace();
     if (nextPlace) {
@@ -640,6 +755,9 @@ bottomTabs?.addEventListener("click", (e) => {
     activateView("transit", { push: true });
   } else if (tab === "more") {
     drawer.open();
+  } else if (VALID_VIEWS.has(tab)) {
+    drawer.close();
+    activateView(tab, { push: true });
   }
 });
 
@@ -654,6 +772,7 @@ const boot = () => {
   updateWeatherTitle(weatherPlace);
   weather.start(weatherPlace);
   holiday.start();
+  notes.start();
   bus.start(busSelection);
   mtr.start(mtrSelection);
   gmbHome.start();

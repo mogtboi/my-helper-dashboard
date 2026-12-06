@@ -139,8 +139,158 @@ const TRAVEL_VOCAB = [
   ["地図（ちず）", "地圖", "chizu"],
 ];
 
+/** Numbers, clock times, and days of the week. */
+export const NUM_TIME_VOCAB = [
+  ["一（いち）", "一", "ichi"],
+  ["二（に）", "二", "ni"],
+  ["三（さん）", "三", "san"],
+  ["四（よん）", "四", "yon"],
+  ["五（ご）", "五", "go"],
+  ["六（ろく）", "六", "roku"],
+  ["七（なな）", "七", "nana"],
+  ["八（はち）", "八", "hachi"],
+  ["九（きゅう）", "九", "kyuu"],
+  ["十（じゅう）", "十", "juu"],
+  ["百（ひゃく）", "一百", "hyaku"],
+  ["千（せん）", "一千", "sen"],
+  ["万（まん）", "一萬", "man"],
+  ["一時（いちじ）", "一點鐘", "ichiji"],
+  ["四時（よじ）", "四點鐘", "yoji"],
+  ["七時（しちじ）", "七點鐘", "shichiji"],
+  ["九時（くじ）", "九點鐘", "kuji"],
+  ["半（はん）", "半（三十份）", "han"],
+  ["五分（ごふん）", "五分鐘", "gofun"],
+  ["十分（じゅっぷん）", "十分鐘", "juppun"],
+  ["月曜日（げつようび）", "星期一", "getsuyoubi"],
+  ["火曜日（かようび）", "星期二", "kayoubi"],
+  ["水曜日（すいようび）", "星期三", "suiyoubi"],
+  ["木曜日（もくようび）", "星期四", "mokuyoubi"],
+  ["金曜日（きんようび）", "星期五", "kinyoubi"],
+  ["土曜日（どようび）", "星期六", "doyoubi"],
+  ["日曜日（にちようび）", "星期日", "nichiyoubi"],
+  ["先週（せんしゅう）", "上星期", "senshuu"],
+  ["今月（こんげつ）", "今個月", "kongetsu"],
+  ["来月（らいげつ）", "下個月", "raigetsu"],
+  ["今年（ことし）", "今年", "kotoshi"],
+  ["来年（らいねん）", "下年", "rainen"],
+  ["去年（きょねん）", "上年", "kyonen"],
+  ["夕方（ゆうがた）", "黃昏", "yuugata"],
+];
+
+/** JLPT N4 common verbs, adjectives, and daily nouns. */
+export const N4_VOCAB = [
+  ["決める（きめる）", "決定", "kimeru"],
+  ["調べる（しらべる）", "查察／搜尋", "shiraberu"],
+  ["準備する（じゅんびする）", "準備", "junbi suru"],
+  ["忘れる（わすれる）", "唔記得", "wasureru"],
+  ["思い出す（おもいだす）", "諗返起", "omoidasu"],
+  ["届く（とどく）", "送達／收到", "todoku"],
+  ["間に合う（まにあう）", "趕得切", "maniau"],
+  ["手伝う（てつだう）", "幫手", "tetsudau"],
+  ["説明する（せつめいする）", "解釋", "setsumei suru"],
+  ["相談する（そうだんする）", "商量", "soudan suru"],
+  ["利用する（りようする）", "使用／乘搭", "riyou suru"],
+  ["確認する（かくにんする）", "確認", "kakunin suru"],
+  ["約束（やくそく）", "約定", "yakusoku"],
+  ["経験（けいけん）", "經驗", "keiken"],
+  ["習慣（しゅうかん）", "習慣", "shuukan"],
+  ["意味（いみ）", "意思", "imi"],
+  ["理由（りゆう）", "理由", "riyuu"],
+  ["方法（ほうほう）", "方法", "houhou"],
+  ["便利（べんり）", "方便", "benri"],
+  ["安全（あんぜん）", "安全", "anzen"],
+  ["危険（きけん）", "危險", "kiken"],
+  ["丁寧（ていねい）", "有禮／細心", "teinei"],
+  ["特別（とくべつ）", "特別", "tokubetsu"],
+  ["必要（ひつよう）", "需要／必要", "hitsuyou"],
+  ["自由（じゆう）", "自由", "jiyuu"],
+  ["簡単（かんたん）", "簡單", "kantan"],
+  ["複雑（ふくざつ）", "複雜", "fukuzatsu"],
+  ["最近（さいきん）", "最近", "saikin"],
+  ["必ず（かならず）", "一定", "kanarazu"],
+  ["たぶん", "大概／可能", "tabun"],
+  ["もちろん", "當然", "mochiron"],
+  ["ほとんど", "幾乎／大多數", "hotondo"],
+  ["もし", "如果", "moshi"],
+  ["変える（かえる）", "改變", "kaeru"],
+  ["続ける（つづける）", "繼續", "tsuzukeru"],
+  ["見つける（みつける）", "搵到", "mitsukeru"],
+  ["送る（おくる）", "寄出／送行", "okuru"],
+  ["迎える（むかえる）", "迎接", "mukaeru"],
+  ["込む（こむ）", "擠迫", "komu"],
+  ["故障（こしょう）", "壞機／故障", "koshou"],
+];
+
+/** Basic particle fill-in-the-blank deck (zero romaji in choices). */
+export const PARTICLE_QUIZ = [
+  ["私（わたし）＿＿ 学生（がくせい）です。", "は", ["は", "を", "に", "で"], "提示主題用「は」", "わたしはがくせいです"],
+  ["毎日（まいにち） 電車（でんしゃ）＿＿ 行（い）きます。", "で", ["で", "を", "が", "は"], "交通工具方法用「で」", "まいにちでんしゃでいきます"],
+  ["駅（えき）＿＿ 友達（ともだち）に 会（あ）いました。", "で", ["で", "を", "へ", "が"], "動作發生嘅地點用「で」", "えきでともだちにあいました"],
+  ["朝（あさ） パン＿＿ 食べます（たべます）。", "を", ["を", "に", "で", "は"], "直接賓語動作對象用「を」", "あさパンをたべます"],
+  ["七時（しちじ）＿＿ 起（お）きます。", "に", ["に", "で", "を", "が"], "具體時間點用「に」", "しちじにおきます"],
+  ["日本（にほん）＿＿ 行（い）きたいです。", "へ", ["へ", "を", "で", "の"], "移動方向／目的地用「へ」或「に」", "にほんへいきたいです"],
+  ["コーヒー＿＿ 紅茶（こうちゃ）、どちらがいいですか。", "と", ["と", "を", "に", "で"], "並列連接名詞（「和」）用「と」", "コーヒーとこうちゃ、どちらがいいですか"],
+  ["これ＿＿ 私（わたし）＿＿ 本（ほん）です。", "の", ["の", "を", "に", "で"], "所屬關係（「的」）用「の」", "これはわたしのほんです"],
+  ["猫（ねこ）＿＿ います。", "が", ["が", "を", "で", "へ"], "存在句「〜がいます／あります」用「が」", "ねこがいます"],
+  ["九時（くじ）＿＿ 五時（ごじ）まで 働きます（はたらきます）。", "から", ["から", "まで", "を", "で"], "起點（「從…」）用「から」", "くじからごじまではたらきます"],
+  ["家（いえ）から 駅（えき）＿＿ 歩（ある）きます。", "まで", ["まで", "から", "を", "の"], "終點（「到…」）用「まで」", "いえからえきまであるきます"],
+  ["日本語（にほんご）＿＿ 上手（じょうず）ですね。", "が", ["が", "を", "に", "で"], "「上手・好き・わかる」對象多用「が」", "にほんごがじょうずですね"],
+  ["図書館（としょかん）＿＿ 本（ほん）を 借（か）ります。", "で", ["で", "へ", "を", "が"], "做動作嘅場所用「で」", "としょかんでほんをかります"],
+  ["昨日（きのう） 映画（えいが）＿＿ 見（み）ました。", "を", ["を", "が", "に", "へ"], "睇戲動詞受詞用「を」", "きのうえいがをみました"],
+  ["来年（らいねん） 東京（とうきょう）＿＿ 住（す）みます。", "に", ["に", "を", "で", "と"], "居住地點「住む」前用「に」", "らいねんとうきょうにすみます"],
+  ["家族（かぞく）＿＿ 旅行（りょこう）しました。", "と", ["と", "を", "が", "の"], "一齊去做嘅同伴用「と」", "かぞくとりょこうしました"],
+  ["机（つくえ）の 上（うえ）＿＿ 鍵（かぎ）が あります。", "に", ["に", "を", "で", "と"], "物品所在位置用「に」", "つくえのうえにかぎがあります"],
+  ["銀行（ぎんこう）＿＿ お金（かね）を 下（お）ろします。", "で", ["で", "へ", "を", "と"], "提款行為地點用「で」", "ぎんこうでおかねをおろします"],
+  ["水（みず）＿＿ 飲（の）みたいです。", "が", ["が", "に", "で", "へ"], "「〜たい」表達想飲嘅對象常用「が」或「を」", "みずがのみたいです"],
+  ["傘（かさ）＿＿ 忘（わす）れました。", "を", ["を", "に", "が", "で"], "忘記某物品用「を忘れる」", "かさをわすれました"],
+  ["日曜日（にちようび） どこ＿＿ 行（い）きませんでした。", "にも", ["にも", "を", "で", "の"], "疑問詞配否定「哪裡都沒去」用「にも」", "にちようびどこにもいきませんでした"],
+  ["日本語（にほんご）＿＿ 書（か）いて ください。", "で", ["で", "を", "に", "が"], "用某種語言工具寫用「で」", "にほんごでかいてください"],
+  ["駅（えき）＿＿ 前（まえ）に コンビニが あります。", "の", ["の", "に", "を", "で"], "名詞修飾位置名詞（「站的前面」）用「の」", "えきのまえにコンビニがあります"],
+  ["バス＿＿ 降（お）ります。", "を", ["を", "に", "で", "へ"], "離開交通工具（落車）用「を降りる」", "バスをおります"],
+];
+
+/** JLPT N3 high-frequency vocabulary. */
+export const N3_VOCAB = [
+  ["影響（えいきょう）", "影響", "eikyou"],
+  ["解決（かいけつ）", "解決", "kaiketsu"],
+  ["関係（かんけい）", "關係", "kankei"],
+  ["気分（きぶん）", "心情／身體感覺", "kibun"],
+  ["機会（きかい）", "機會", "kikai"],
+  ["期待（きたい）", "期待", "kitai"],
+  ["協力（きょうりょく）", "合作／協助", "kyouryoku"],
+  ["結果（けっか）", "結果", "kekka"],
+  ["現実（げんじつ）", "現實", "genjitsu"],
+  ["効果（こうか）", "效果", "kouka"],
+  ["想像（そうぞう）", "想像", "souzou"],
+  ["態度（たいど）", "態度", "taido"],
+  ["注意（ちゅうい）", "注意／小心", "chuui"],
+  ["調子（ちょうし）", "狀態／節奏", "choushi"],
+  ["都合（つごう）", "方便與否／日程安排", "tsugou"],
+  ["努力（どりょく）", "努力", "doryoku"],
+  ["比較（ひかく）", "比較", "hikaku"],
+  ["表現（ひょうげん）", "表達／表現", "hyougen"],
+  ["不満（ふまん）", "不滿", "fuman"],
+  ["目的（もくてき）", "目的", "mokuteki"],
+  ["余裕（よゆう）", "餘裕／充裕", "yoyuu"],
+  ["連絡（れんらく）", "聯絡", "renraku"],
+  ["話題（わだい）", "話題", "wadai"],
+  ["あきらめる", "放棄", "akirameru"],
+  ["比べる（くらべる）", "比較", "kuraberu"],
+  ["信じる（しんじる）", "相信", "shinjiru"],
+  ["増える（ふえる）", "增加", "fueru"],
+  ["減る（へる）", "減少", "heru"],
+  ["迷う（まよう）", "迷路／猶豫", "mayou"],
+  ["許す（ゆるす）", "原諒／允許", "yurusu"],
+  ["分ける（わける）", "分開／分配", "wakeru"],
+  ["確か（たしか）", "確實／大概記得", "tashika"],
+  ["突然（とつぜん）", "突然", "totsuzen"],
+  ["ずっと", "一直／遠遠（更）", "zutto"],
+  ["せっかく", "難得／特登", "sekkaku"],
+  ["やはり", "果然／始終都係", "yahari"],
+];
+
 const KANA_POOLS = [SEION, DAKUON, YOUON, KATA_SEION, KATA_DAKUON, KATA_YOUON];
-const ALL_VOCAB = [...VOCAB, ...TRAVEL_VOCAB];
+const ALL_VOCAB = [...VOCAB, ...TRAVEL_VOCAB, ...NUM_TIME_VOCAB, ...N4_VOCAB, ...N3_VOCAB];
 
 function buildRows(seionPool) {
   return [
@@ -184,12 +334,21 @@ const VOCAB_MODES = [
   { id: "reading", label: "漢字考讀音" },
 ];
 
+const QUIZ_MODES = [
+  { id: "text", label: "文字出題" },
+  { id: "listen", label: "🔊 聽力測驗" },
+];
+
 const LEVELS = [
   { id: 1, title: "Lv.1 清音", mode: "kana", hira: SEION, kata: KATA_SEION },
   { id: 2, title: "Lv.2 濁音・半濁音", mode: "kana", hira: DAKUON, kata: KATA_DAKUON },
   { id: 3, title: "Lv.3 拗音", mode: "kana", hira: YOUON, kata: KATA_YOUON },
   { id: 4, title: "Lv.4 N5 詞彙", mode: "vocab", pool: VOCAB },
   { id: 5, title: "Lv.5 旅遊實用詞", mode: "vocab", pool: TRAVEL_VOCAB },
+  { id: 6, title: "Lv.6 數字・時間・星期", mode: "vocab", pool: NUM_TIME_VOCAB },
+  { id: 7, title: "Lv.7 N4 常用詞", mode: "vocab", pool: N4_VOCAB },
+  { id: 8, title: "Lv.8 基礎助詞填詞", mode: "particle", pool: PARTICLE_QUIZ },
+  { id: 9, title: "Lv.9 N3 核心詞彙", mode: "vocab", pool: N3_VOCAB },
 ];
 
 function todayKey(now = new Date()) {
@@ -356,8 +515,8 @@ function forgetWrong(kana) {
   saveBook(loadBook().filter((row) => row.kana !== kana));
 }
 
-function questionFromKana(pool, [kana, romaji]) {
-  const askKana = Math.random() < 0.5;
+function questionFromKana(pool, [kana, romaji], forceAskKana = null) {
+  const askKana = typeof forceAskKana === "boolean" ? forceAskKana : Math.random() < 0.5;
   const distractors = shuffle(pool.filter(([k, r]) => k !== kana && r !== romaji)).slice(0, 3);
   const choices = shuffle([[kana, romaji], ...distractors]).map(([k, r]) => (askKana ? r : k));
   return {
@@ -372,7 +531,7 @@ function questionFromKana(pool, [kana, romaji]) {
   };
 }
 
-function questionFromVocab(pool, [jp, zh, reading], vocabMode = "std") {
+function questionFromVocab(pool, [jp, zh, reading], vocabMode = "std", forceAskJp = null) {
   if (vocabMode === "reading" && hasFurigana(jp)) {
     const kanjiOnly = stripFurigana(jp);
     const readKana = furigana(jp);
@@ -394,7 +553,7 @@ function questionFromVocab(pool, [jp, zh, reading], vocabMode = "std") {
   }
 
   const displayJp = vocabMode === "kana" ? furigana(jp) : jp;
-  const askJp = Math.random() < 0.5;
+  const askJp = typeof forceAskJp === "boolean" ? forceAskJp : Math.random() < 0.5;
   const distractors = shuffle(pool.filter(([word, gloss]) => word !== jp && gloss !== zh)).slice(0, 3);
   const choices = shuffle([[displayJp, zh], ...distractors.map(([w, g]) => [vocabMode === "kana" ? furigana(w) : w, g])]).map(
     ([word, gloss]) => (askJp ? gloss : word)
@@ -411,6 +570,21 @@ function questionFromVocab(pool, [jp, zh, reading], vocabMode = "std") {
   };
 }
 
+function questionFromParticle([sentence, answer, choices4, explainTc, fullSpeak], listen = false) {
+  return {
+    kana: sentence,
+    romaji: `${answer} · ${explainTc}`,
+    reading: `${fullSpeak} · ${explainTc}`,
+    speak: fullSpeak,
+    prompt: sentence,
+    answer,
+    choices: shuffle(choices4),
+    vocab: true,
+    particle: true,
+    listen,
+  };
+}
+
 function questionFromBook(row) {
   for (const pool of KANA_POOLS) {
     const hit = pool.find(([kana]) => kana === row.kana);
@@ -418,6 +592,8 @@ function questionFromBook(row) {
   }
   const hit = ALL_VOCAB.find(([jp]) => jp === row.kana);
   if (hit) return questionFromVocab(ALL_VOCAB, hit, "std");
+  const pHit = PARTICLE_QUIZ.find(([sentence]) => sentence === row.kana);
+  if (pHit) return questionFromParticle(pHit, false);
   return null;
 }
 
@@ -429,6 +605,23 @@ export function makeVocabRound(pool = VOCAB, vocabMode = "std", count = ROUND) {
   const eligible = vocabMode === "reading" ? pool.filter(([jp]) => hasFurigana(jp)) : pool;
   const usePool = eligible.length >= 4 ? eligible : pool;
   return shuffle(usePool).slice(0, count).map((row) => questionFromVocab(usePool, row, vocabMode));
+}
+
+export function makeListenRound(pool, isVocab = false, count = ROUND) {
+  if (isVocab) {
+    return shuffle(pool).slice(0, count).map((row) => ({
+      ...questionFromVocab(pool, row, "std", true),
+      listen: true,
+    }));
+  }
+  return shuffle(pool).slice(0, count).map((pair) => ({
+    ...questionFromKana(pool, pair, false),
+    listen: true,
+  }));
+}
+
+export function makeParticleRound(pool = PARTICLE_QUIZ, listen = false, count = ROUND) {
+  return shuffle(pool).slice(0, count).map((row) => questionFromParticle(row, listen));
 }
 
 function makeReviewRound() {
@@ -472,6 +665,7 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
   let timer = 0;
   let scriptMode = "hira";
   let vocabMode = "std";
+  let quizMode = "text";
   let teachScript = "hira";
   let keyHandler = null;
 
@@ -515,6 +709,16 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
   };
 
   const levelDetailText = (level) => {
+    if (level.mode === "particle") {
+      return `${quizMode === "listen" ? "聽整句填助詞" : "例句填助詞"} · ${level.pool.length} 題`;
+    }
+    if (quizMode === "listen") {
+      if (level.mode === "kana") {
+        const tag = scriptMode === "kata" ? "片假名" : scriptMode === "mix" ? "平片混合" : "平假名";
+        return `聽音揀 ${tag} · ${kanaPoolForLevel(level).length} 音`;
+      }
+      return `聽日文揀意思 · ${level.pool.length} 詞`;
+    }
     if (level.mode === "kana") {
       const tag = scriptMode === "kata" ? "片假名" : scriptMode === "mix" ? "平片混合" : "平假名";
       return `${tag} ↔ 羅馬字 · ${kanaPoolForLevel(level).length} 音`;
@@ -524,8 +728,10 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
   };
 
   const levelStatsKey = (level) => {
-    if (level.mode === "kana") return `lv${level.id}-${scriptMode}`;
-    if (level.mode === "vocab") return `lv${level.id}-${vocabMode}`;
+    const qPrefix = quizMode === "listen" ? "listen-" : "";
+    if (level.mode === "kana") return `${qPrefix}lv${level.id}-${scriptMode}`;
+    if (level.mode === "vocab") return `${qPrefix}lv${level.id}-${quizMode === "listen" ? "std" : vocabMode}`;
+    if (level.mode === "particle") return `${qPrefix}lv${level.id}`;
     return String(level.id);
   };
 
@@ -552,13 +758,26 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
     const note = el(
       "p",
       "muted arcade-intro",
-      "撳關卡即開始 10 題；支援平假名／片假名／混合，同埋詞彙純假名／漢字考讀音。電腦可用鍵盤 1–4 揀答案。",
+      "撳關卡即開始 10 題；支援平假名／片假名／混合、聽力測驗同 N5/N4 旅遊詞。電腦可用鍵盤 1–4 揀答案。",
     );
 
     const teach = el("button", "jp-level jp-teach-open", "📖 基本教學（完整假名表）");
     teach.type = "button";
     teach.append(el("span", "jp-level-detail", "平假名／片假名 · 全部清音、濁音、半濁音、拗音點按發聲"));
     teach.addEventListener("click", paintTeach);
+
+    const quizRow = el("div", "jp-seg-row");
+    quizRow.append(el("span", "jp-seg-label", "出題方式"));
+    for (const opt of QUIZ_MODES) {
+      const btn = el("button", "jp-seg-btn", opt.label);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", quizMode === opt.id ? "true" : "false");
+      btn.addEventListener("click", () => {
+        quizMode = opt.id;
+        paintLevels();
+      });
+      quizRow.append(btn);
+    }
 
     const scriptRow = el("div", "jp-seg-row");
     scriptRow.append(el("span", "jp-seg-label", "假名模式"));
@@ -643,7 +862,8 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
       const sayBtn = el("button", "jp-mini-btn", "🔊");
       sayBtn.type = "button";
       sayBtn.setAttribute("aria-label", `讀 ${row.kana}`);
-      sayBtn.addEventListener("click", () => speakJa(furigana(row.kana)));
+      const pHit = PARTICLE_QUIZ.find(([sentence]) => sentence === row.kana);
+      sayBtn.addEventListener("click", () => speakJa(pHit ? pHit[4] : furigana(row.kana)));
       const delBtn = el("button", "jp-mini-btn", "✕");
       delBtn.type = "button";
       delBtn.setAttribute("aria-label", `移除 ${row.kana}`);
@@ -662,7 +882,7 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
       review.append(item);
     });
 
-    page.append(header("JP 日文特訓"), back, statsBar, note, teach, scriptRow, vocabRow, list, reviewBtn, review);
+    page.append(header("JP 日文特訓"), back, statsBar, note, teach, quizRow, scriptRow, vocabRow, list, reviewBtn, review);
     root.append(page);
   };
 
@@ -740,26 +960,35 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
   const paintRound = (level, preset) => {
     stopBgm();
     hush();
+    const useListen = !preset && quizMode === "listen";
     const questions =
       preset ||
-      (level.mode === "vocab"
-        ? makeVocabRound(level.pool, vocabMode)
-        : makeKanaRound(kanaPoolForLevel(level)));
+      (level.mode === "particle"
+        ? makeParticleRound(level.pool, useListen)
+        : useListen
+          ? makeListenRound(
+              level.mode === "vocab" ? level.pool : kanaPoolForLevel(level),
+              level.mode === "vocab",
+            )
+          : level.mode === "vocab"
+            ? makeVocabRound(level.pool, vocabMode)
+            : makeKanaRound(kanaPoolForLevel(level)));
     let index = 0;
     let correct = 0;
     let streak = 0;
     const roundMisses = [];
 
+    let paintQuestion;
     const advance = () => {
       clearTimer();
       clearKeys();
       hush();
       index += 1;
-      if (index < questions.length) paintQuestion();
+      if (index < questions.length) paintQuestion({ autoSpeak: true });
       else paintResult();
     };
 
-    const paintQuestion = () => {
+    paintQuestion = ({ autoSpeak = false } = {}) => {
       clearTimer();
       clearKeys();
       const q = questions[index];
@@ -782,21 +1011,33 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
         metaRow.append(el("span", "jp-streak", `🔥 連對 ${streak}`));
       }
 
-      const prompt = el("p", "jp-prompt", q.prompt);
-      prompt.dataset.prompt = q.prompt;
-      if (q.prompt.length > 4) prompt.classList.add("is-long");
-      const choices = el("div", "jp-choices");
       const status = el("p", "arcade-status");
       status.setAttribute("role", "status");
       status.setAttribute("aria-live", "polite");
-      const reveal = el("div", "jp-reveal");
-      const actions = el("div", "jp-actions");
 
-      const playCorrectVoice = () => {
+      const playVoice = () => {
         const res = speakJa(q.speak);
         if (res === "muted") status.textContent = "已靜音：先喺右上角開返聲";
-        else if (res === "unsupported") status.textContent = "此裝置／瀏覽器唔支援日文語音朗讀";
+        else if (res === "unsupported") status.textContent = "此瀏覽器唔支援語音朗讀，建議切返「文字出題」";
       };
+
+      const promptNodes = [];
+      if (q.listen) {
+        const listenBtn = el("button", "jp-listen-btn", q.particle ? "🔊 播放整句 (R)" : "🔊 播放讀音 (R)");
+        listenBtn.type = "button";
+        listenBtn.addEventListener("click", playVoice);
+        promptNodes.push(listenBtn);
+      }
+      if (!q.listen || q.particle) {
+        const promptEl = el("p", "jp-prompt", q.prompt);
+        promptEl.dataset.prompt = q.prompt;
+        if (q.prompt.length > 4) promptEl.classList.add("is-long");
+        promptNodes.push(promptEl);
+      }
+
+      const choices = el("div", "jp-choices");
+      const reveal = el("div", "jp-reveal");
+      const actions = el("div", "jp-actions");
 
       const answer = (choice) => {
         if (locked) return;
@@ -810,9 +1051,22 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
         if (hit) {
           correct += 1;
           streak += 1;
-          status.textContent = q.vocab && q.reading ? `啱 · ${q.reading}` : "啱";
           playSfx("ok");
           forgetWrong(q.kana);
+          if (q.listen) {
+            canNext = true;
+            status.textContent = q.particle ? `啱 · ${q.romaji}` : q.vocab ? `啱 · ${q.kana} · ${q.romaji}` : `啱 · ${q.kana} ${q.romaji}`;
+            if (q.vocab && q.reading) reveal.append(el("p", "jp-reading", q.reading));
+            const hear = el("button", "arcade-text-btn jp-hear", "🔊 再聽一次 (R)");
+            hear.type = "button";
+            hear.addEventListener("click", playVoice);
+            const next = el("button", "jp-level jp-next", "下一題 ↵");
+            next.type = "button";
+            next.addEventListener("click", advance);
+            actions.append(hear, next);
+            return;
+          }
+          status.textContent = q.vocab && q.reading ? `啱 · ${q.reading}` : "啱";
           timer = window.setTimeout(advance, ADVANCE_MS);
           return;
         }
@@ -821,11 +1075,19 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
         roundMisses.push(q);
         rememberWrong(q.kana, q.romaji);
         playSfx("ng");
-        status.textContent = q.vocab ? `唔啱 · 正解：${q.answer}` : `唔啱 · ${q.kana} ${q.romaji}`;
+        status.textContent = q.listen
+          ? q.particle
+            ? `唔啱 · 正解：${q.answer}`
+            : q.vocab
+              ? `唔啱 · 正解：${q.kana}（${q.answer}）`
+              : `唔啱 · ${q.kana} ${q.romaji}`
+          : q.vocab
+            ? `唔啱 · 正解：${q.answer}`
+            : `唔啱 · ${q.kana} ${q.romaji}`;
         if (q.vocab && q.reading) reveal.append(el("p", "jp-reading", q.reading));
         const hear = el("button", "arcade-text-btn jp-hear", "🔊 聽正解 (R)");
         hear.type = "button";
-        hear.addEventListener("click", playCorrectVoice);
+        hear.addEventListener("click", playVoice);
         const next = el("button", "jp-level jp-next", "下一題 ↵");
         next.type = "button";
         next.addEventListener("click", advance);
@@ -853,14 +1115,14 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
           }
           return;
         }
+        if ((e.key === "r" || e.key === "R") && (q.listen || canNext)) {
+          e.preventDefault();
+          playVoice();
+          return;
+        }
         if (canNext && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           advance();
-          return;
-        }
-        if (canNext && (e.key === "r" || e.key === "R")) {
-          e.preventDefault();
-          playCorrectVoice();
         }
       };
       window.addEventListener("keydown", keyHandler);
@@ -868,8 +1130,10 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
       const quit = el("button", "arcade-text-btn", "← 返回關卡");
       quit.type = "button";
       quit.addEventListener("click", paintLevels);
-      page.append(header(level.title), progress, metaRow, prompt, choices, status, reveal, actions, quit);
+      page.append(header(level.title), progress, metaRow, ...promptNodes, choices, status, reveal, actions, quit);
       root.append(page);
+
+      if (q.listen && autoSpeak) playVoice();
     };
 
     const paintResult = () => {
@@ -942,7 +1206,7 @@ export function mountJpQuiz(root, { onBack, bindMute }) {
       root.append(page);
     };
 
-    paintQuestion();
+    paintQuestion({ autoSpeak: useListen });
   };
 
   paintLevels();

@@ -12,11 +12,12 @@ export const MODULE_CATALOG = [
   { id: "citybus", nameTc: "城巴", category: "巴士" },
   { id: "parking", nameTc: "停車場", category: "巴士" },
   { id: "holiday", nameTc: "公眾假期倒數", category: "假期" },
+  { id: "notes", nameTc: "快速筆記／待辦", category: "筆記" },
   { id: "radio", nameTc: "電台（港台）", category: "電台" },
 ];
 
 /** Nested under sidebar「設定」 */
-export const SETTINGS_CATEGORIES = ["天氣", "巴士", "港鐵", "假期", "外觀", "電台"];
+export const SETTINGS_CATEGORIES = ["天氣", "巴士", "港鐵", "假期", "筆記", "外觀", "電台"];
 
 /** @deprecated use SETTINGS_CATEGORIES — kept for any older imports */
 export const DRAWER_CATEGORIES = SETTINGS_CATEGORIES;
@@ -30,6 +31,7 @@ export const DEFAULT_ENABLED = {
   citybus: false,
   parking: false,
   holiday: true,
+  notes: true,
   radio: true,
 };
 
@@ -43,6 +45,14 @@ export const FONT_STEPS = [
 export const THEME_OPTIONS = [
   { id: "dark", label: "深色" },
   { id: "light", label: "淺色" },
+];
+
+export const SHORTCUT_OPTIONS = [
+  { id: "none", label: "唔顯示" },
+  { id: "fx", label: "外幣" },
+  { id: "tco", label: "買車" },
+  { id: "traffic", label: "路況" },
+  { id: "arcade", label: "Arcade" },
 ];
 
 export const ACCENT_OPTIONS = [
@@ -88,15 +98,16 @@ export function saveModuleEnabled(enabled) {
 export function loadAppearance() {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
-    if (!raw) return { font: "md", accent: "mint", theme: "dark" };
+    if (!raw) return { font: "md", accent: "mint", theme: "dark", shortcut: "none" };
     const parsed = JSON.parse(raw);
     return {
       font: FONT_STEPS.some((f) => f.id === parsed.font) ? parsed.font : "md",
       accent: ACCENT_OPTIONS.some((a) => a.id === parsed.accent) ? parsed.accent : "mint",
       theme: parsed.theme === "light" ? "light" : "dark",
+      shortcut: SHORTCUT_OPTIONS.some((s) => s.id === parsed.shortcut) ? parsed.shortcut : "none",
     };
   } catch {
-    return { font: "md", accent: "mint", theme: "dark" };
+    return { font: "md", accent: "mint", theme: "dark", shortcut: "none" };
   }
 }
 
@@ -105,6 +116,7 @@ export function saveAppearance(appearance) {
     font: appearance.font || "md",
     accent: appearance.accent || "mint",
     theme: appearance.theme === "light" ? "light" : "dark",
+    shortcut: SHORTCUT_OPTIONS.some((s) => s.id === appearance.shortcut) ? appearance.shortcut : "none",
   };
   try {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));

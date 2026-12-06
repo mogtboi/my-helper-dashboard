@@ -12,6 +12,15 @@ import {
   freshnessLabel,
   makeRefreshController,
 } from "./transitUi.js";
+import {
+  loadCommute,
+  getItemScene,
+  cycleItemScene,
+  matchesScene,
+  sceneTagLabel,
+  subscribeCommute,
+  setCommuteScene,
+} from "./commuteStore.js";
 
 function rowsToItems(rows, limit = 3) {
   return (rows || [])
@@ -104,6 +113,20 @@ export function createMtr(
       .join("");
   };
 
+  const updateSceneBtn = () => {
+    const btn = root.querySelector(`#${idPrefix}-scene-btn`);
+    if (!btn) return;
+    const sta = activeStation();
+    if (!sta) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    const tag = getItemScene(`mtr:${sta.id}`);
+    btn.textContent = sceneTagLabel(tag);
+    btn.classList.toggle("is-tagged", tag !== "all");
+  };
+
   const updateStarBtn = () => {
     const btn = root.querySelector(`#${idPrefix}-star-btn`);
     if (!btn) return;
@@ -113,6 +136,7 @@ export function createMtr(
     btn.classList.toggle("is-pinned", !!on);
     btn.textContent = on ? "★" : "☆";
     btn.title = on ? "取消常用" : "加到常用";
+    updateSceneBtn();
   };
 
   const updateFreshLabel = () => {
@@ -121,7 +145,12 @@ export function createMtr(
   };
 
   const paintShell = () => {
-    const stations = selection?.stations || [];
+    const allStations = selection?.stations || [];
+    const activeScene = idPrefix === "mtr" ? loadCommute().scene : "all";
+    const stations =
+      idPrefix === "mtr"
+        ? allStations.filter((s) => matchesScene(`mtr:${s.id}`, activeScene))
+        : allStations;
     if (!activeId || !stations.some((s) => s.id === activeId)) {
       activeId = stations[0]?.id || null;
     }
@@ -132,12 +161,13 @@ export function createMtr(
       <div class="bus-toolbar">
         <div class="stop-tabs mtr-tabs" role="tablist" aria-label="已存港鐵站"></div>
         <div class="transit-toolbar-actions">
+          <button type="button" class="scene-tag-btn" id="${idPrefix}-scene-btn" title="切換返工／放工標籤">全部</button>
           <button type="button" class="icon-btn star-btn" id="${idPrefix}-star-btn" aria-pressed="false" aria-label="釘選常用">☆</button>
           ${freshnessBarHtml(idPrefix)}
           <button type="button" class="icon-btn settings-gear" id="${idPrefix}-settings-btn" aria-label="港鐵站設定">設定</button>
         </div>
       </div>
-      <div id="${idPrefix}-body"><p class="muted">載入班次…</p></div>
+      <div id="${idPrefix}-body"><div class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></div></div>
 
       <section class="search-sector" aria-labelledby="${idPrefix}-search-title">
         <h3 id="${idPrefix}-search-title" class="search-sector-title">搜尋其他港鐵</h3>
@@ -156,7 +186,6 @@ export function createMtr(
       if (!fav) return;
       mode = "saved";
       browse = { line: null, dir: null, station: null };
-      // Ensure station exists in selection for display
       if (!selection.stations.some((s) => s.id === fav.id)) {
         const meta = stationOnLine(fav.line, fav.sta);
         if (meta) {
@@ -172,7 +201,9 @@ export function createMtr(
 
     const tabs = root.querySelector(".mtr-tabs");
     if (!stations.length) {
-      tabs.innerHTML = `<span class="muted">未有已存站</span>`;
+      tabs.innerHTML = allStations.length
+        ? `<span class="muted">呢個場景未標記港鐵站</span> <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>`
+        : `<span class="muted">未有已存站</span>`;
     } else {
       tabs.innerHTML = stations
         .map((s) => {
@@ -187,6 +218,10 @@ export function createMtr(
     }
 
     tabs.addEventListener("click", (e) => {
+      if (e.target.closest("[data-reset-scene]")) {
+        setCommuteScene("all");
+        return;
+      }
       const btn = e.target.closest("[data-mtr]");
       if (!btn) return;
       mode = "saved";
@@ -203,6 +238,14 @@ export function createMtr(
 
     root.querySelector(`#${idPrefix}-settings-btn`).addEventListener("click", () => {
       onOpenSettings?.();
+    });
+
+    root.querySelector(`#${idPrefix}-scene-btn`)?.addEventListener("click", () => {
+      const sta = activeStation();
+      if (!sta) return;
+      const nextTag = cycleItemScene(`mtr:${sta.id}`);
+      updateSceneBtn();
+      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
     });
 
     root.querySelector(`#${idPrefix}-star-btn`).addEventListener("click", () => {
@@ -530,6 +573,14 @@ export function createMtr(
     }
   };
 
+  const unsubCommute =
+    idPrefix === "mtr"
+      ? subscribeCommute(() => {
+          paintShell();
+          refresh();
+        })
+      : () => {};
+
   const start = (initial) => {
     setSelection(initial);
     if (timer) clearInterval(timer);
@@ -546,6 +597,7 @@ export function createMtr(
     if (timer) clearInterval(timer);
     if (freshTimer) clearInterval(freshTimer);
     document.removeEventListener("visibilitychange", onVis);
+    unsubCommute();
   };
 
   return { start, setSelection, refresh, destroy, getSoonest: () => soonest };

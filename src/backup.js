@@ -10,10 +10,13 @@ export const BACKUP_KEYS = [
   "my-helper.appearance.v1",
   "my-helper.panel-order.v1",
   "my-helper.panel-collapsed.v1",
+  "my-helper.commute.v1",
+  "my-helper.notes.v1",
   "my-helper.fx-rates.v1",
   "my-helper.arcade-muted.v1",
   "my-helper.arcade.jp-wrong.v1",
   "my-helper.arcade.jp-stats.v1",
+  "my-helper.arcade.2048-best.v1",
 ];
 
 const MUTE_KEY = "my-helper.arcade-muted.v1";

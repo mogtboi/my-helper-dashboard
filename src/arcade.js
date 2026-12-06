@@ -4,11 +4,11 @@
  */
 import { isMuted, playBgm, playSfx, setMuted, stopBgm } from "./audioEngine.js";
 import { mountJpQuiz, getJpSummary } from "./jpQuiz.js";
+import { mountGame2048, load2048Best } from "./game2048.js";
 
 const SOON_GAMES = [
   { id: "duel", title: "3v3", kicker: "對線卡牌", blurb: "對線直擊與戰術換位" },
   { id: "pet", title: "口袋像素夥伴", kicker: "點陣育成", blurb: "口袋裡的像素夥伴" },
-  { id: "2048", title: "2048", kicker: "經典益智", blurb: "單手滑動合併" },
 ];
 
 function bindMute(btn) {
@@ -52,39 +52,72 @@ export function createArcade(root) {
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
 
+    const liveGrid = document.createElement("div");
+    liveGrid.className = "arcade-live-grid";
+
     const summary = getJpSummary();
-    const hero = document.createElement("button");
-    hero.type = "button";
-    hero.className = "arcade-card arcade-hero";
-    hero.dataset.game = "jp";
+    const jpCard = document.createElement("button");
+    jpCard.type = "button";
+    jpCard.className = "arcade-card arcade-hero";
+    jpCard.dataset.game = "jp";
 
-    const heroTop = document.createElement("span");
-    heroTop.className = "arcade-card-top";
-    const heroBadge = document.createElement("span");
-    heroBadge.className = "arcade-soon is-live";
-    heroBadge.textContent = "開放中 · Lv.1–5";
-    const heroKicker = document.createElement("span");
-    heroKicker.className = "arcade-kicker";
-    heroKicker.textContent = "平假名・片假名・N5・旅遊詞彙";
-    heroTop.append(heroBadge, heroKicker);
+    const jpTop = document.createElement("span");
+    jpTop.className = "arcade-card-top";
+    const jpBadge = document.createElement("span");
+    jpBadge.className = "arcade-soon is-live";
+    jpBadge.textContent = "開放中 · Lv.1–9";
+    const jpKicker = document.createElement("span");
+    jpKicker.className = "arcade-kicker";
+    jpKicker.textContent = "假名・聽力・助詞・N5–N3";
+    jpTop.append(jpBadge, jpKicker);
 
-    const heroTitle = document.createElement("span");
-    heroTitle.className = "arcade-card-title arcade-hero-title";
-    heroTitle.textContent = "JP 日文特訓";
-
-    const heroBlurb = document.createElement("span");
-    heroBlurb.className = "arcade-card-blurb";
-    heroBlurb.textContent = `今日 ${summary.todayCount} 題 · 連續 ${summary.streakDays} 日 · 錯題本 ${summary.wrongCount} 項`;
-
-    const heroCta = document.createElement("span");
-    heroCta.className = "arcade-hero-cta";
-    heroCta.textContent = "開始特訓 →";
-
-    hero.append(heroTop, heroTitle, heroBlurb, heroCta);
-    hero.addEventListener("click", () => {
+    const jpTitle = document.createElement("span");
+    jpTitle.className = "arcade-card-title arcade-hero-title";
+    jpTitle.textContent = "JP 日文特訓";
+    const jpBlurb = document.createElement("span");
+    jpBlurb.className = "arcade-card-blurb";
+    jpBlurb.textContent = `今日 ${summary.todayCount} 題 · 連續 ${summary.streakDays} 日 · 錯題 ${summary.wrongCount} 項`;
+    const jpCta = document.createElement("span");
+    jpCta.className = "arcade-hero-cta";
+    jpCta.textContent = "開始特訓 →";
+    jpCard.append(jpTop, jpTitle, jpBlurb, jpCta);
+    jpCard.addEventListener("click", () => {
       if (!isMuted()) playSfx("tap");
       mountJpQuiz(root, { onBack: showHub, bindMute });
     });
+
+    const best2048 = load2048Best();
+    const gCard = document.createElement("button");
+    gCard.type = "button";
+    gCard.className = "arcade-card arcade-hero";
+    gCard.dataset.game = "2048";
+
+    const gTop = document.createElement("span");
+    gTop.className = "arcade-card-top";
+    const gBadge = document.createElement("span");
+    gBadge.className = "arcade-soon is-live";
+    gBadge.textContent = "開放中 · 單手滑動";
+    const gKicker = document.createElement("span");
+    gKicker.className = "arcade-kicker";
+    gKicker.textContent = "經典益智・復原一步";
+    gTop.append(gBadge, gKicker);
+
+    const gTitle = document.createElement("span");
+    gTitle.className = "arcade-card-title arcade-hero-title";
+    gTitle.textContent = "2048";
+    const gBlurb = document.createElement("span");
+    gBlurb.className = "arcade-card-blurb";
+    gBlurb.textContent = best2048 > 0 ? `最高分 ${best2048}（只存呢部機）` : "離線單手滑動合併方塊";
+    const gCta = document.createElement("span");
+    gCta.className = "arcade-hero-cta";
+    gCta.textContent = "開始玩 →";
+    gCard.append(gTop, gTitle, gBlurb, gCta);
+    gCard.addEventListener("click", () => {
+      if (!isMuted()) playSfx("tap");
+      mountGame2048(root, { onBack: showHub, bindMute });
+    });
+
+    liveGrid.append(jpCard, gCard);
 
     const soonHeading = document.createElement("h3");
     soonHeading.className = "arcade-section-h";
@@ -136,9 +169,9 @@ export function createArcade(root) {
 
     const foot = document.createElement("p");
     foot.className = "arcade-foot";
-    foot.textContent = "進度／錯題只存本機，唔會上雲。";
+    foot.textContent = "進度／分數／錯題只存本機，唔會上雲。";
 
-    page.append(head, status, hero, soonHeading, grid, foot);
+    page.append(head, status, liveGrid, soonHeading, grid, foot);
     root.append(page);
   };
 

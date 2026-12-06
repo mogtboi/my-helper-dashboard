@@ -51,6 +51,7 @@ import { MAX_PINS, loadPins, savePins } from "../src/transitStore.js";
 import {
   THEME_OPTIONS,
   ACCENT_OPTIONS,
+  SHORTCUT_OPTIONS,
   loadAppearance,
   saveAppearance,
   applyAppearance,
@@ -75,7 +76,52 @@ import {
 import { sharedNoticeTime, noticesForPins, homeNoticeHtml } from "../src/traffic.js";
 import { vacancyStatus, regionOfPark } from "../src/parking.js";
 import { loadCollapsedPanels, saveCollapsedPanels } from "../src/panelOrder.js";
-import { loadJpStats, recordJpRound, getJpSummary, makeVocabRound } from "../src/jpQuiz.js";
+import {
+  loadCommute,
+  setCommuteScene,
+  getItemScene,
+  cycleItemScene,
+  matchesScene,
+  sceneTagLabel,
+} from "../src/commuteStore.js";
+import {
+  parseAmount,
+  fxAfterForeign,
+  fxQuote,
+  convertErApiRates,
+  calcSplitBill,
+} from "../src/fxPage.js";
+import {
+  createEmptyGrid,
+  slideLine,
+  moveGrid,
+  canMove,
+  spawnTile,
+  load2048Best,
+  save2048Best,
+} from "../src/game2048.js";
+import {
+  loadJpStats,
+  recordJpRound,
+  getJpSummary,
+  makeVocabRound,
+  makeListenRound,
+  makeParticleRound,
+  NUM_TIME_VOCAB,
+  N4_VOCAB,
+  PARTICLE_QUIZ,
+  N3_VOCAB,
+} from "../src/jpQuiz.js";
+import {
+  NOTES_KEY,
+  MAX_NOTES,
+  loadNotes,
+  saveNotes,
+  addNote,
+  toggleNote,
+  deleteNote,
+  clearDoneNotes,
+} from "../src/notes.js";
 import proxyWorker from "../workers/proxy.js";
 
 test.beforeEach(() => {
@@ -156,16 +202,18 @@ test("transitStore pins save/load and cap MAX_PINS", () => {
   assert.equal(loaded.length, MAX_PINS);
 });
 
-test("prefsStore appearance light/dark + accents + module toggles work and applyAppearance is Node-safe", () => {
+test("prefsStore appearance light/dark + accents + shortcut + module toggles work and applyAppearance is Node-safe", () => {
   assert.deepEqual(THEME_OPTIONS.map((t) => t.id), ["dark", "light"]);
+  assert.ok(SHORTCUT_OPTIONS.some((s) => s.id === "fx"));
   for (const a of ACCENT_OPTIONS) {
     assert.ok(typeof a.lightValue === "string" && a.lightValue.startsWith("#"));
   }
-  assert.deepEqual(loadAppearance(), { font: "md", accent: "mint", theme: "dark" });
+  assert.deepEqual(loadAppearance(), { font: "md", accent: "mint", theme: "dark", shortcut: "none" });
 
-  const saved = saveAppearance({ font: "lg", accent: "sky", theme: "light" });
-  assert.deepEqual(saved, { font: "lg", accent: "sky", theme: "light" });
-  assert.deepEqual(loadAppearance(), { font: "lg", accent: "sky", theme: "light" });
+  const saved = saveAppearance({ font: "lg", accent: "sky", theme: "light", shortcut: "fx" });
+  assert.deepEqual(saved, { font: "lg", accent: "sky", theme: "light", shortcut: "fx" });
+  assert.deepEqual(loadAppearance(), { font: "lg", accent: "sky", theme: "light", shortcut: "fx" });
+  assert.equal(saveAppearance({ shortcut: "invalid" }).shortcut, "none");
   assert.doesNotThrow(() => applyAppearance(saved));
 
   saveModuleEnabled({ gmb: true, weather: false });
@@ -382,6 +430,174 @@ test("jpQuiz stats track streak/best and vocab modes never leak romaji into choi
         assert.equal(/（/.test(q.prompt), false);
         assert.equal(/（/.test(q.answer), false);
       }
+    }
+  }
+
+  assert.ok(NUM_TIME_VOCAB.length >= 30);
+  assert.ok(N4_VOCAB.length >= 35);
+  const listenVocab = makeListenRound(N4_VOCAB, true, 10);
+  assert.equal(listenVocab.length, 10);
+  for (const q of listenVocab) {
+    assert.equal(q.listen, true);
+    assert.equal(q.choices.length, 4);
+    for (const c of q.choices) assert.equal(/[A-Za-z]/.test(c), false);
+  }
+  const listenKana = makeListenRound([["あ", "a"], ["い", "i"], ["う", "u"], ["え", "e"], ["お", "o"]], false, 5);
+  for (const q of listenKana) {
+    assert.equal(q.listen, true);
+    assert.equal(/[A-Za-z]/.test(q.answer), false);
+  }
+});
+
+test("commuteStore cycles tags and filters scenes cleanly", () => {
+  assert.equal(loadCommute().scene, "all");
+  assert.equal(getItemScene("bus:1A"), "all");
+  assert.equal(cycleItemScene("bus:1A"), "work");
+  assert.equal(sceneTagLabel(getItemScene("bus:1A")), "☀ 返工");
+  setCommuteScene("work");
+  assert.equal(matchesScene("bus:1A"), true);
+  assert.equal(matchesScene("bus:2A"), false);
+  setCommuteScene("home");
+  assert.equal(matchesScene("bus:1A"), false);
+  assert.equal(cycleItemScene("bus:1A"), "home");
+  assert.equal(matchesScene("bus:1A"), true);
+  assert.equal(cycleItemScene("bus:1A"), "all");
+  setCommuteScene("all");
+  assert.equal(matchesScene("bus:2A"), true);
+});
+
+test("fxPage calculations, open.er-api conversion, and AA bill splitting work accurately", () => {
+  assert.equal(parseAmount("85+15.5"), 100.5);
+  assert.equal(parseAmount("abc"), null);
+  assert.equal(fxAfterForeign(11000, "jp"), 10000);
+  const q = fxQuote({ sticker: 10000, refundPct: 0, rate: 0.052, cashbackPct: 4 });
+  assert.equal(q.cashHkd, 520);
+  assert.ok(q.cardNetHkd < q.cardBefore);
+
+  const conv = convertErApiRates({ JPY: 19.23, USD: 0.1282, BAD: -1 });
+  assert.ok(conv.JPY > 0.05 && conv.JPY < 0.055);
+  assert.ok(conv.USD > 7.7 && conv.USD < 7.9);
+  assert.equal("BAD" in conv, false);
+
+  const split = calcSplitBill({ total: 500, people: 4, servicePct: 10, rateToHkd: 1 });
+  assert.equal(split.serviceAmt, 50);
+  assert.equal(split.grandTotal, 550);
+  assert.equal(split.perPerson, 137.5);
+  assert.equal(split.perPersonCeil, 138);
+});
+
+test("game2048 merges single pairs per swipe, moves all directions, and saves best score", () => {
+  assert.deepEqual(slideLine([2, 2, 2, 2]), { line: [4, 4, 0, 0], gained: 8 });
+  assert.deepEqual(slideLine([2, 0, 2, 4]), { line: [4, 4, 0, 0], gained: 4 });
+
+  const start = [
+    2, 2, 0, 0,
+    4, 0, 4, 0,
+    0, 0, 0, 2,
+    0, 0, 0, 0,
+  ];
+  const left = moveGrid(start, "left");
+  assert.equal(left.moved, true);
+  assert.equal(left.gained, 12);
+  assert.deepEqual(left.grid.slice(0, 12), [
+    4, 0, 0, 0,
+    8, 0, 0, 0,
+    2, 0, 0, 0,
+  ]);
+
+  const right = moveGrid([0, 0, 2, 2, ...new Array(12).fill(0)], "right");
+  assert.equal(right.grid[3], 4);
+  assert.equal(right.moved, true);
+
+  const up = moveGrid([0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], "up");
+  assert.equal(up.grid[0], 4);
+  assert.equal(up.gained, 4);
+
+  const blocked = [
+    2, 4, 2, 4,
+    4, 2, 4, 2,
+    2, 4, 2, 4,
+    4, 2, 4, 2,
+  ];
+  assert.equal(canMove(blocked), false);
+  assert.equal(moveGrid(blocked, "left").moved, false);
+
+  const spawned = spawnTile(createEmptyGrid(), () => 0.5);
+  assert.equal(spawned.filter((v) => v === 2).length, 1);
+
+  assert.equal(load2048Best(), 0);
+  save2048Best(2048);
+  assert.equal(load2048Best(), 2048);
+  assert.ok(BACKUP_KEYS.includes("my-helper.commute.v1"));
+  assert.ok(BACKUP_KEYS.includes("my-helper.arcade.2048-best.v1"));
+  assert.ok(BACKUP_KEYS.includes("my-helper.notes.v1"));
+});
+
+test("notes store handles CRUD, 120-char trim, 50-item cap, and corrupt JSON recovery", () => {
+  assert.deepEqual(loadNotes(), []);
+
+  globalThis.localStorage.setItem(NOTES_KEY, "{bad-json");
+  assert.deepEqual(loadNotes(), []);
+
+  const longText = `  ${"買".repeat(140)}  `;
+  let list = addNote([], longText);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].text.length, 120);
+  assert.equal(list[0].done, false);
+
+  assert.equal(addNote(list, "   ").length, 1);
+
+  const id = list[0].id;
+  list = toggleNote(list, id);
+  assert.equal(list[0].done, true);
+
+  list = addNote(list, "帶遮同八達通");
+  assert.equal(list.length, 2);
+  assert.equal(list[0].text, "帶遮同八達通");
+
+  list = clearDoneNotes(list);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].text, "帶遮同八達通");
+
+  list = deleteNote(list, list[0].id);
+  assert.deepEqual(list, []);
+
+  let full = [];
+  for (let i = 0; i < MAX_NOTES + 5; i += 1) {
+    full = addNote(full, `item-${i}`);
+  }
+  assert.equal(full.length, MAX_NOTES);
+  saveNotes(full);
+  assert.equal(loadNotes().length, MAX_NOTES);
+});
+
+test("jpQuiz Lv.8 particles and Lv.9 N3 vocab keep 4 choices and zero Latin choices", () => {
+  assert.ok(PARTICLE_QUIZ.length >= 16);
+  assert.ok(N3_VOCAB.length >= 20);
+
+  const particleRound = makeParticleRound(PARTICLE_QUIZ, false, 10);
+  assert.equal(particleRound.length, 10);
+  for (const q of particleRound) {
+    assert.equal(q.particle, true);
+    assert.equal(q.listen, false);
+    assert.equal(q.choices.length, 4);
+    assert.ok(q.choices.includes(q.answer));
+    assert.ok(q.prompt.includes("＿＿"));
+    for (const c of q.choices) assert.equal(/[A-Za-z]/.test(c), false);
+  }
+
+  const particleListen = makeParticleRound(PARTICLE_QUIZ, true, 10);
+  assert.equal(particleListen.length, 10);
+  assert.equal(particleListen[0].listen, true);
+  assert.ok(particleListen[0].speak && !particleListen[0].speak.includes("＿"));
+
+  for (const mode of ["std", "kana", "reading"]) {
+    const n3 = makeVocabRound(N3_VOCAB, mode, 10);
+    assert.equal(n3.length, 10);
+    for (const q of n3) {
+      assert.equal(q.choices.length, 4);
+      assert.ok(q.choices.includes(q.answer));
+      for (const c of q.choices) assert.equal(/[A-Za-z]/.test(c), false);
     }
   }
 });

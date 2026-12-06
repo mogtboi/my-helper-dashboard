@@ -2,6 +2,15 @@ import { escapeHtml } from "./escapeHtml.js";
 import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
 import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
 import { showToast } from "./toast.js";
+import {
+  loadCommute,
+  getItemScene,
+  cycleItemScene,
+  matchesScene,
+  sceneTagLabel,
+  subscribeCommute,
+  setCommuteScene,
+} from "./commuteStore.js";
 
 const CTB = "https://rt.data.gov.hk/v2/transport/citybus";
 const DIRS = [
@@ -152,6 +161,9 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
     if (mode === "home") refreshHome();
     else paint();
   });
+  const unsubCommute = subscribeCommute(() => {
+    if (mode === "home") paintHome();
+  });
 
   const pinKey = (pin) => `${pin.stop}-${pin.route}-${pin.dir}`;
 
@@ -163,7 +175,16 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
       </div>`;
       return;
     }
-    root.innerHTML = pins
+    const activeScene = loadCommute().scene;
+    const shown = pins.filter((pin) => matchesScene(`citybus:${pinKey(pin)}`, activeScene));
+    if (!shown.length) {
+      root.innerHTML = `<div class="home-empty">
+        <p class="muted">呢個場景未標記城巴路線。</p>
+        <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>
+      </div>`;
+      return;
+    }
+    root.innerHTML = shown
       .map((pin) => {
         const pack = homeEtas[pinKey(pin)];
         const dest = String(pack?.rows?.[0]?.dest_tc || pin.dest || "").trim();
@@ -175,9 +196,11 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
               ? pack.rows.map((row) => `<li>${escapeHtml(etaLine(row))}</li>`).join("")
               : `<li>暫時冇班次</li>`;
         const id = pinKey(pin);
+        const tag = getItemScene(`citybus:${id}`);
         return `<article class="transit-pin">
           <div class="transit-pin-head">
             <h3>${escapeHtml(pin.route)} → ${escapeHtml(dest)}</h3>
+            <button type="button" class="scene-tag-btn${tag !== "all" ? " is-tagged" : ""}" data-home-scene="${escapeHtml(id)}" title="切換返工／放工標籤">${escapeHtml(sceneTagLabel(tag))}</button>
             <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.route || "")}">✕</button>
           </div>
           <p>${escapeHtml(pin.name || pin.stop || "")}</p>
@@ -353,6 +376,16 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
   };
 
   root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-reset-scene]")) {
+      setCommuteScene("all");
+      return;
+    }
+    const sceneBtn = e.target.closest("[data-home-scene]");
+    if (sceneBtn) {
+      const nextTag = cycleItemScene(`citybus:${sceneBtn.dataset.homeScene}`);
+      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
+      return;
+    }
     if (e.target.closest("[data-open-hub]")) {
       onOpenHub?.();
       return;
@@ -430,6 +463,7 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
       timer = null;
       freshTimer = null;
       unsub();
+      unsubCommute();
     },
   };
 }

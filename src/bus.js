@@ -20,6 +20,15 @@ import {
 import { escapeHtml } from "./escapeHtml.js";
 import { freshnessLabel, makeRefreshController } from "./transitUi.js";
 import { showToast } from "./toast.js";
+import {
+  loadCommute,
+  getItemScene,
+  cycleItemScene,
+  matchesScene,
+  sceneTagLabel,
+  subscribeCommute,
+  setCommuteScene,
+} from "./commuteStore.js";
 
 function minsUntil(etaIso, now = Date.now()) {
   if (!etaIso) return null;
@@ -227,20 +236,42 @@ export function createBus(
     return `<span class="bus-row-eta"><span class="eta-focus${face.soon ? " is-urgent" : ""}"><span class="eta-focus-num">${escapeHtml(face.num)}</span>${face.unit ? `<span class="eta-focus-unit">${escapeHtml(face.unit)}</span>` : ""}</span>${next}${empty}</span>`;
   };
 
+  const unsubCommute = subscribeCommute(() => {
+    if (view === "board") paintBoardRows();
+  });
+
   const paintBoardRows = () => {
     const row = root.querySelector(`#${idPrefix}-board`);
     if (!row) return;
-    const items = selection?.items || [];
-    row.innerHTML = items.length
-      ? items
-          .map(
-            (it) => `<button type="button" class="bus-row" data-watch="${escapeHtml(it.id)}">
-              <span class="bus-row-label">${escapeHtml(chipLabel(it))}</span>
-              ${rowEtaHtml(it)}
-            </button>`
-          )
-          .join("")
-      : `<p class="muted">未有常用。撳「查車」或「附近站」加一條。</p>`;
+    const allItems = selection?.items || [];
+    if (!allItems.length) {
+      row.innerHTML = `<p class="muted">未有常用。撳「查車」或「附近站」加一條。</p>`;
+      return;
+    }
+    const activeScene = idPrefix === "bus" ? loadCommute().scene : "all";
+    const items =
+      idPrefix === "bus"
+        ? allItems.filter((it) => matchesScene(`bus:${it.id}`, activeScene))
+        : allItems;
+    if (!items.length) {
+      row.innerHTML = `<div class="home-empty">
+        <p class="muted">呢個場景未標記九巴路線。</p>
+        <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>
+      </div>`;
+      return;
+    }
+    row.innerHTML = items
+      .map((it) => {
+        const tag = getItemScene(`bus:${it.id}`);
+        return `<div class="bus-row-wrap">
+          <button type="button" class="bus-row" data-watch="${escapeHtml(it.id)}">
+            <span class="bus-row-label">${escapeHtml(chipLabel(it))}</span>
+            ${rowEtaHtml(it)}
+          </button>
+          <button type="button" class="scene-tag-btn${tag !== "all" ? " is-tagged" : ""}" data-bus-scene="${escapeHtml(it.id)}" title="切換返工／放工標籤">${escapeHtml(sceneTagLabel(tag))}</button>
+        </div>`;
+      })
+      .join("");
   };
 
   const typingInSearch = () => {
@@ -880,6 +911,17 @@ export function createBus(
       suppressClick = false;
       return;
     }
+    if (e.target.closest("[data-reset-scene]")) {
+      setCommuteScene("all");
+      return;
+    }
+    const sceneBtn = e.target.closest("[data-bus-scene]");
+    if (sceneBtn) {
+      e.stopPropagation();
+      const nextTag = cycleItemScene(`bus:${sceneBtn.dataset.busScene}`);
+      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
+      return;
+    }
     if (e.target.closest(`#${idPrefix}-back`)) {
       view = backView === view ? "board" : backView || "board";
       if (view !== "search" && view !== "near" && view !== "detail") view = "board";
@@ -1067,6 +1109,7 @@ export function createBus(
     root.removeEventListener("click", onClick);
     document.removeEventListener("click", onDocClick);
     document.removeEventListener("visibilitychange", onVis);
+    unsubCommute();
   };
 
   return {

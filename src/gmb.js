@@ -2,6 +2,15 @@ import { escapeHtml } from "./escapeHtml.js";
 import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
 import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
 import { showToast } from "./toast.js";
+import {
+  loadCommute,
+  getItemScene,
+  cycleItemScene,
+  matchesScene,
+  sceneTagLabel,
+  subscribeCommute,
+  setCommuteScene,
+} from "./commuteStore.js";
 
 const GMB_BASE = "https://data.etagmb.gov.hk";
 const REGIONS = [
@@ -74,6 +83,9 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
     if (mode === "home") refreshHome();
     else paint();
   });
+  const unsubCommute = subscribeCommute(() => {
+    if (mode === "home") paintHome();
+  });
 
   const pinId = (pin) => `${pin.routeId}-${pin.routeSeq}-${pin.stopSeq}`;
 
@@ -85,7 +97,16 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
       </div>`;
       return;
     }
-    root.innerHTML = pins
+    const activeScene = loadCommute().scene;
+    const shown = pins.filter((pin) => matchesScene(`gmb:${pinId(pin)}`, activeScene));
+    if (!shown.length) {
+      root.innerHTML = `<div class="home-empty">
+        <p class="muted">呢個場景未標記小巴路線。</p>
+        <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>
+      </div>`;
+      return;
+    }
+    root.innerHTML = shown
       .map((pin) => {
         const rows = homeEtas[pinId(pin)];
         const body = Array.isArray(rows)
@@ -94,9 +115,11 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
             : `<li>暫時冇班次</li>`
           : `<li class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></li>`;
         const id = pinId(pin);
+        const tag = getItemScene(`gmb:${id}`);
         return `<article class="transit-pin">
           <div class="transit-pin-head">
             <h3>${escapeHtml(pin.routeCode)} ${escapeHtml(pin.orig || "")} → ${escapeHtml(pin.dest || "")}</h3>
+            <button type="button" class="scene-tag-btn${tag !== "all" ? " is-tagged" : ""}" data-home-scene="${escapeHtml(id)}" title="切換返工／放工標籤">${escapeHtml(sceneTagLabel(tag))}</button>
             <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.routeCode || "")}">✕</button>
           </div>
           <p>${escapeHtml(pin.name || "")}</p>
@@ -289,6 +312,16 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
   };
 
   root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-reset-scene]")) {
+      setCommuteScene("all");
+      return;
+    }
+    const sceneBtn = e.target.closest("[data-home-scene]");
+    if (sceneBtn) {
+      const nextTag = cycleItemScene(`gmb:${sceneBtn.dataset.homeScene}`);
+      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
+      return;
+    }
     if (e.target.closest("[data-open-hub]")) {
       onOpenHub?.();
       return;
@@ -364,6 +397,7 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
       timer = null;
       freshTimer = null;
       unsub();
+      unsubCommute();
     },
   };
 }

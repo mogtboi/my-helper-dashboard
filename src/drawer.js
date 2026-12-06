@@ -2,6 +2,7 @@ import {
   MODULE_CATALOG,
   SETTINGS_CATEGORIES,
   THEME_OPTIONS,
+  SHORTCUT_OPTIONS,
   FONT_STEPS,
   ACCENT_OPTIONS,
   saveModuleEnabled,
@@ -15,6 +16,7 @@ const CAT_BLURBS = {
   巴士: "九巴喺主頁卡搜尋；小巴、城巴、停車場喺交通總覽",
   港鐵: "下一班車 ETA 同車站設定",
   假期: "公眾假期倒數、今日是否假期、本月勞工假日數",
+  筆記: "本機快速筆記同待辦清單（只存呢部機，可匯出備份）",
   外觀: "深淺色模式、字體大小同主題色（只存呢部機）",
   電台: "港台電台同埋時鐘主頁顯示",
 };
@@ -215,6 +217,14 @@ export function createDrawer({
                 style="--chip-accent:${appearance.theme === "light" && a.lightValue ? a.lightValue : a.value}">${a.label}</button>`
             ).join("")}
           </div>
+          <h3 class="drawer-page-h">底部捷徑（手機）</h3>
+          <div class="drawer-chip-row">
+            ${SHORTCUT_OPTIONS.map(
+              (s) => `
+              <button type="button" class="place-chip" data-shortcut="${s.id}"
+                aria-pressed="${(appearance.shortcut || "none") === s.id}">${s.label}</button>`
+            ).join("")}
+          </div>
         </section>
       `;
       return;
@@ -242,6 +252,11 @@ export function createDrawer({
         ${
           cat === "假期"
             ? `<p class="drawer-page-info muted">倒數下一公眾假期、顯示今日是否假期，並統計本月勞工假日數。標籤區分勞工假／一般公眾假期／銀行假。</p>`
+            : ""
+        }
+        ${
+          cat === "筆記"
+            ? `<p class="drawer-page-info muted">主頁快速便條與待辦清單，所有內容只存呢部裝置並可透過本機備份 JSON 還原。</p>`
             : ""
         }
         ${
@@ -413,6 +428,15 @@ export function createDrawer({
       return;
     }
 
+    const shortcutBtn = e.target.closest("[data-shortcut]");
+    if (shortcutBtn) {
+      const next = saveAppearance({ ...getAppearance(), shortcut: shortcutBtn.dataset.shortcut });
+      setAppearance(next);
+      onAppearanceChange?.(next);
+      render();
+      return;
+    }
+
     if (e.target.closest("[data-backup-export]")) {
       downloadBackupJson();
       const st = root.querySelector("#drawer-backup-status");
@@ -463,7 +487,7 @@ export function createDrawer({
 
   const isControlTarget = (el) =>
     !!el?.closest?.(
-      "[data-mod-switch], .drawer-switch, .drawer-toggle, .drawer-cat-link, .place-chip, .drawer-settings-btn, button, input, a, label"
+      "[data-mod-switch], .drawer-switch, .drawer-toggle, .drawer-cat-link, .place-chip, .drawer-settings-btn, .g2048-board, button, input, a, label"
     );
 
   window.addEventListener(
