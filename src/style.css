@@ -4208,8 +4208,8 @@ button.jp-kana {
   min-width: 4.4rem;
   padding: 0.35rem 0.65rem;
   border-radius: 0.75rem;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(180, 210, 200, 0.26);
+  background: #1a2329;
 }
 
 .g2048-kpi-lbl {
@@ -4221,6 +4221,16 @@ button.jp-kana {
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+
+.g2048-ctrls .split-pill {
+  border-color: rgba(180, 210, 200, 0.3);
+  background: #1a2329;
+}
+
+.g2048-ctrls .split-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .g2048-banner {
@@ -4237,17 +4247,21 @@ button.jp-kana {
   font-weight: 700;
 }
 
+.g2048-banner[hidden] {
+  display: none;
+}
+
 .g2048-board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.55rem;
   width: min(100%, 22rem);
   aspect-ratio: 1;
   margin: 0 auto 0.75rem;
-  padding: 0.5rem;
+  padding: 0.6rem;
   border-radius: 1rem;
-  border: 1px solid var(--line);
-  background: #141a1e;
+  border: 2px solid rgba(180, 210, 200, 0.36);
+  background: #1f2a32;
   touch-action: none;
   user-select: none;
 }
@@ -4257,25 +4271,35 @@ button.jp-kana {
   align-items: center;
   justify-content: center;
   border-radius: 0.65rem;
+  border: 2px solid transparent;
   font-weight: 800;
-  font-size: clamp(1.05rem, 4.5vw, 1.45rem);
+  font-size: clamp(1.1rem, 4.8vw, 1.5rem);
   font-variant-numeric: tabular-nums;
   transition: transform 0.08s ease;
 }
 
-.g2048-t-0 { background: rgba(255, 255, 255, 0.05); }
-.g2048-t-2 { background: #263238; color: #e8f0eb; }
-.g2048-t-4 { background: #31424a; color: #f2f7f4; }
-.g2048-t-8 { background: #2b6e56; color: #ffffff; }
-.g2048-t-16 { background: #1f8a62; color: #ffffff; }
-.g2048-t-32 { background: #b86c29; color: #ffffff; }
-.g2048-t-64 { background: #c44e3b; color: #ffffff; }
-.g2048-t-128,
-.g2048-t-256,
-.g2048-t-512 { background: #c9972c; color: #161206; font-size: 1.1rem; }
-.g2048-t-1024,
+.g2048-t-0 {
+  background: #12181d;
+  border-color: rgba(180, 210, 200, 0.24);
+}
+.g2048-t-2 { background: #3d5260; border-color: #84a8be; color: #ffffff; }
+.g2048-t-4 { background: #4e6b7c; border-color: #a4cbe0; color: #ffffff; }
+.g2048-t-8 { background: #2f8567; border-color: #6cd6b0; color: #ffffff; }
+.g2048-t-16 { background: #1f9d70; border-color: #78ebbf; color: #ffffff; }
+.g2048-t-32 { background: #c97324; border-color: #f6b36b; color: #ffffff; }
+.g2048-t-64 { background: #d14d3a; border-color: #ff9482; color: #ffffff; }
+.g2048-t-128 { background: #c99724; border-color: #f7d872; color: #120e02; font-size: 1.15rem; }
+.g2048-t-256 { background: #d9a520; border-color: #ffe285; color: #120e02; font-size: 1.15rem; }
+.g2048-t-512 { background: #e5b21a; border-color: #ffec9e; color: #120e02; font-size: 1.15rem; }
+.g2048-t-1024 { background: #7c5fd4; border-color: #c2aeff; color: #ffffff; font-size: 1rem; }
 .g2048-t-2048,
-.g2048-t-big { background: var(--accent); color: #08150e; font-size: 0.98rem; }
+.g2048-t-big {
+  background: var(--accent);
+  border-color: #c8ffe6;
+  color: #06150e;
+  font-size: 1rem;
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.45);
+}
 
 .jp-listen-btn {
   appearance: none;
@@ -4300,8 +4324,10 @@ button.jp-kana {
 :root[data-theme="light"] .scene-tag-btn,
 :root[data-theme="light"] .fx-kpi-card,
 :root[data-theme="light"] .g2048-kpi,
+:root[data-theme="light"] .g2048-ctrls .split-pill,
 :root[data-theme="light"] .transit-mode {
   background: rgba(18, 34, 26, 0.04);
+  border-color: rgba(18, 34, 26, 0.16);
 }
 
 :root[data-theme="light"] .commute-btn[aria-pressed="true"],
@@ -4311,12 +4337,16 @@ button.jp-kana {
 }
 
 :root[data-theme="light"] .g2048-board {
-  background: #d5ded9;
+  background: #c4d0ca;
+  border-color: #93a89d;
 }
 
-:root[data-theme="light"] .g2048-t-0 { background: rgba(255, 255, 255, 0.65); }
-:root[data-theme="light"] .g2048-t-2 { background: #edf3ef; color: #16221c; }
-:root[data-theme="light"] .g2048-t-4 { background: #dce8e1; color: #16221c; }
+:root[data-theme="light"] .g2048-t-0 {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(22, 34, 28, 0.16);
+}
+:root[data-theme="light"] .g2048-t-2 { background: #eef4f1; border-color: #9cb3a8; color: #16221c; }
+:root[data-theme="light"] .g2048-t-4 { background: #d5e6dd; border-color: #7ea392; color: #16221c; }
 
 /* === Quick Notes Home Panel === */
 .panel[data-panel-id="notes"] {
