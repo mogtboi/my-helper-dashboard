@@ -31,6 +31,7 @@ const DRAWER_GROUPS = [
     heading: "日常出行",
     items: [
       { id: "home", nameTc: "主頁", blurb: "儀表板各資訊面板" },
+      { id: "map", nameTc: "🗺️ 香港交通地圖", blurb: "全螢幕地圖・港鐵／九巴／城巴・氣溫・急症室" },
       { id: "transit", nameTc: "交通總覽", blurb: "九巴/港鐵/小巴/城巴/車位" },
       { id: "traffic", nameTc: "交通消息", blurb: "特別交通消息／封路／改道" },
     ],
@@ -86,6 +87,7 @@ export function createDrawer({
   onAppearanceChange,
   onOpenSettings,
   onNavigateHome,
+  onNavigateMap,
   onNavigateTraffic,
   onNavigateTco,
   onNavigateTransit,
@@ -340,6 +342,11 @@ export function createDrawer({
         onNavigateHome?.();
         return;
       }
+      if (id === "map") {
+        setOpen(false);
+        onNavigateMap?.();
+        return;
+      }
       if (id === "traffic") {
         setOpen(false);
         onNavigateTraffic?.();
@@ -487,7 +494,7 @@ export function createDrawer({
 
   const isControlTarget = (el) =>
     !!el?.closest?.(
-      "[data-mod-switch], .drawer-switch, .drawer-toggle, .drawer-cat-link, .place-chip, .drawer-settings-btn, .g2048-board, button, input, a, label"
+      "[data-mod-switch], .drawer-switch, .drawer-toggle, .drawer-cat-link, .place-chip, .drawer-settings-btn, .g2048-board, .hkmap-stage, .hkmap-sheet, .hkmap-popover, button, input, a, label"
     );
 
   window.addEventListener(

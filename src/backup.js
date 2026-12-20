@@ -17,6 +17,8 @@ export const BACKUP_KEYS = [
   "my-helper.arcade.jp-wrong.v1",
   "my-helper.arcade.jp-stats.v1",
   "my-helper.arcade.2048-best.v1",
+  "my-helper.hkmap.prefs.v1",
+  "my-helper.hkmap.favs.v1",
 ];
 
 const MUTE_KEY = "my-helper.arcade-muted.v1";

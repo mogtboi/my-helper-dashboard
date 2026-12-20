@@ -49,6 +49,7 @@ export const THEME_OPTIONS = [
 
 export const SHORTCUT_OPTIONS = [
   { id: "none", label: "唔顯示" },
+  { id: "map", label: "地圖" },
   { id: "fx", label: "外幣" },
   { id: "tco", label: "買車" },
   { id: "traffic", label: "路況" },

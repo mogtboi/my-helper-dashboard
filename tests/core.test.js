@@ -122,6 +122,22 @@ import {
   deleteNote,
   clearDoneNotes,
 } from "../src/notes.js";
+import { MTR_LINES } from "../src/mtrLines.js";
+import {
+  HKMAP_PREFS_KEY,
+  HKMAP_FAVS_KEY,
+  MTR_STATION_COORDS,
+  resolveAutoMapTheme,
+  resolveCommuteDirection,
+  parseAedResponse,
+  parseTdCameraCsv,
+  filterCamerasAlongCoords,
+  searchTransitUnified,
+  loadMapPrefs,
+  saveMapPrefs,
+  loadMapFavs,
+  toggleMapFav,
+} from "../src/hkMapData.js";
 import proxyWorker from "../workers/proxy.js";
 
 test.beforeEach(() => {
@@ -600,4 +616,83 @@ test("jpQuiz Lv.8 particles and Lv.9 N3 vocab keep 4 choices and zero Latin choi
       for (const c of q.choices) assert.equal(/[A-Za-z]/.test(c), false);
     }
   }
+});
+
+test("hkMapData covers all MTR stations, unified search, AED/TD parsers, commute direction, and prefs", () => {
+  // Every station in MTR_LINES must have valid HK WGS84 coordinates
+  for (const line of MTR_LINES) {
+    for (const st of line.stations) {
+      const c = MTR_STATION_COORDS[st.sta];
+      assert.ok(Array.isArray(c) && c.length === 2, `Missing coords for ${line.code}-${st.sta}`);
+      assert.ok(c[0] > 113.8 && c[0] < 114.5);
+      assert.ok(c[1] > 22.1 && c[1] < 22.6);
+    }
+  }
+
+  // Unified search: 2-station MTR pair "火炭 金鐘" -> EAL DOWN
+  const pairHits = searchTransitUnified("火炭 金鐘", { mtrLines: MTR_LINES });
+  assert.ok(pairHits.length >= 1);
+  assert.equal(pairHits[0].type, "mtr");
+  assert.equal(pairHits[0].lineCode, "EAL");
+  assert.equal(pairHits[0].sta, "FOT");
+  assert.equal(pairHits[0].dir, "DOWN");
+
+  // Unified search: interleaves KMB & Citybus route "1"
+  const busHits = searchTransitUnified("1", {
+    kmbRoutes: [{ route: "1", bound: "O", service_type: "1", orig_tc: "竹園邨", dest_tc: "尖沙咀碼頭" }],
+    ctbRoutes: [{ route: "1", orig_tc: "中環", dest_tc: "跑馬地" }],
+    mtrLines: MTR_LINES,
+  });
+  assert.ok(busHits.some((h) => h.type === "kmb" && h.route === "1"));
+  assert.ok(busHits.some((h) => h.type === "ctb" && h.route === "1"));
+
+  // AED parser handles both 2025+ t45p50 and legacy topWait
+  const aed = parseAedResponse({
+    updateTime: "2026-12-20 10:00",
+    waitTime: [
+      { hospName: "威爾斯親王醫院", t45p50: "約 1.5 小時" },
+      { hospName: "伊利沙伯醫院", topWait: "超過 5 小時" },
+    ],
+  });
+  assert.equal(aed.items.length, 2);
+  assert.equal(aed.items[0].severity, "low");
+  assert.ok(aed.items[0].lng != null && aed.items[0].lat != null);
+  assert.equal(aed.items[1].severity, "high");
+
+  // TD camera CSV parser + route proximity filter
+  const csv = [
+    "key,region,description,latitude,longitude,url",
+    'H207F,港島,"海底隧道, 香港入口",22.2818,114.1812,https://tdcctv.data.one.gov.hk/H207F.JPG',
+    "BAD1,外地,無效座標,40.0,116.0,https://tdcctv.data.one.gov.hk/BAD1.JPG",
+  ].join("\n");
+  const cams = parseTdCameraCsv(csv);
+  assert.equal(cams.length, 1);
+  assert.equal(cams[0].desc, "海底隧道, 香港入口");
+  const near = filterCamerasAlongCoords(cams, [[114.181, 22.282]], 400);
+  assert.equal(near.length, 1);
+  assert.equal(filterCamerasAlongCoords(cams, [[113.97, 22.4]], 400).length, 0);
+
+  // Auto map theme & commute direction
+  assert.equal(resolveAutoMapTheme("auto", 9), "day");
+  assert.equal(resolveAutoMapTheme("auto", 21), "night");
+  assert.equal(resolveAutoMapTheme("aerial", 21), "aerial");
+
+  const fav = { id: "kmb:1", type: "kmb", morningDir: "O", dir: "O", autoCommute: true };
+  assert.equal(resolveCommuteDirection(fav, 8), "O");
+  assert.equal(resolveCommuteDirection(fav, 18), "I");
+
+  // Prefs, favs, and backup allowlist
+  saveMapPrefs({ styleMode: "night", buildings3d: true, powerSave: false, handSide: "left", layers: { temps: true, aed: true, cameras: false } });
+  const loadedPrefs = loadMapPrefs();
+  assert.equal(loadedPrefs.styleMode, "night");
+  assert.equal(loadedPrefs.buildings3d, true);
+  assert.equal(loadedPrefs.handSide, "left");
+  assert.equal(loadedPrefs.layers.aed, true);
+
+  assert.equal(toggleMapFav(fav).saved, true);
+  assert.equal(loadMapFavs().length, 1);
+  assert.equal(toggleMapFav(fav).saved, false);
+  assert.equal(loadMapFavs().length, 0);
+  assert.ok(BACKUP_KEYS.includes(HKMAP_PREFS_KEY));
+  assert.ok(BACKUP_KEYS.includes(HKMAP_FAVS_KEY));
 });

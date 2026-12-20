@@ -1,5 +1,5 @@
 /* my helper dashboard — static shell cache only. No API caching. */
-const CACHE = "my-helper-shell-v42";
+const CACHE = "my-helper-shell-v43";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never cache live weather / bus / mtr / parking / radio CDN / FX
+  // Never cache live weather / bus / mtr / parking / radio / FX / map tiles / AED / cameras
   if (
     url.hostname.includes("weather.gov.hk") ||
     url.hostname.includes("hko.gov.hk") ||
@@ -39,13 +39,38 @@ self.addEventListener("fetch", (event) => {
     url.hostname.includes("rt.data.gov.hk") ||
     url.hostname.includes("dashboard.data.gov.hk") ||
     url.hostname.includes("api.data.gov.hk") ||
+    url.hostname.includes("static.data.gov.hk") ||
     url.hostname.includes("mtr.com.hk") ||
     url.hostname.includes("data.one.gov.hk") ||
     url.hostname.includes("td.gov.hk") ||
+    url.hostname.includes("ha.org.hk") ||
+    url.hostname.includes("openfreemap.org") ||
+    url.hostname.includes("hkmapservice.gov.hk") ||
     url.hostname.includes("open.er-api.com") ||
     url.hostname.includes("akamaized.net") ||
     url.hostname.includes("rthk.hk")
   ) {
+    return;
+  }
+
+  // Cache-first for Vite content-hashed static bundles under /assets/ (instant repeat load)
+  const isHashedAsset =
+    url.origin === self.location.origin &&
+    /\/assets\/.+-[A-Za-z0-9_-]{6,}\.(js|css|woff2?|svg|png)$/.test(url.pathname);
+  if (isHashedAsset) {
+    event.respondWith(
+      caches.match(request).then(
+        (hit) =>
+          hit ||
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+      )
+    );
     return;
   }
 
@@ -68,7 +93,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for navigations and app assets; fall back to cache offline
+  // Network-first for navigations and unhashed app assets; fall back to cache offline
   event.respondWith(
     fetch(request)
       .then((response) => {

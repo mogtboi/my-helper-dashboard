@@ -148,6 +148,10 @@ app.innerHTML = `
     </section>
   </div>
 
+  <div id="view-map" class="app-view map-app-view" hidden>
+    <div id="map-root" class="hkmap-root"></div>
+  </div>
+
   <div id="drawer-root"></div>
   <div id="settings-overlay" class="settings-overlay" hidden></div>
 
@@ -194,10 +198,12 @@ const viewTco = document.querySelector("#view-tco");
 const viewTransit = document.querySelector("#view-transit");
 const viewFx = document.querySelector("#view-fx");
 const viewArcade = document.querySelector("#view-arcade");
+const viewMap = document.querySelector("#view-map");
 const stack = document.querySelector("#panel-stack");
 
 const VIEW_SUB = {
   home: "個人儀表板",
+  map: "香港交通天氣地圖",
   traffic: "特別交通消息",
   tco: "買車成本模擬",
   transit: "交通總覽",
@@ -213,10 +219,16 @@ const viewFromHash = (hash = window.location.hash) => {
 };
 
 let arcadeReady = false;
+let mapInst = null;
+let mapLoading = false;
 
 const bottomTabs = document.querySelector("#bottom-tabs");
 
 const SHORTCUT_META = {
+  map: {
+    label: "地圖",
+    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m20.5 3-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>`,
+  },
   fx: {
     label: "外幣",
     icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15v1.5h-2V17a3.2 3.2 0 0 1-2.5-1.5l1.3-.8A1.8 1.8 0 0 0 12 15.6c.8 0 1.4-.4 1.4-1s-.4-.9-1.6-1.2c-1.8-.4-2.9-1.1-2.9-2.6a2.6 2.6 0 0 1 2.1-2.5V6.5h2v1.7a3 3 0 0 1 2.1 1.3l-1.3.8a1.6 1.6 0 0 0-1.4-.7c-.8 0-1.3.4-1.3.9s.4.8 1.6 1.1c1.8.5 2.9 1.1 2.9 2.7a2.6 2.6 0 0 1-2 2.7z"/></svg>`,
@@ -292,6 +304,8 @@ const showView = (name, { syncHash = true, push = false } = {}) => {
   viewTransit.hidden = next !== "transit";
   viewFx.hidden = next !== "fx";
   viewArcade.hidden = next !== "arcade";
+  viewMap.hidden = next !== "map";
+  if (next !== "map") mapInst?.onHide?.();
   brandSub.textContent = VIEW_SUB[next] || "個人儀表板";
   document.body.dataset.view = next;
   syncBottomTabs(next);
@@ -629,6 +643,31 @@ const openArcade = () => {
     });
 };
 
+const openMap = () => {
+  setNet("香港交通天氣地圖");
+  if (mapInst) {
+    mapInst.onShow();
+    return;
+  }
+  if (mapLoading) return;
+  mapLoading = true;
+  const root = document.querySelector("#map-root");
+  if (root && !root.innerHTML.trim()) {
+    root.innerHTML = `<div class="hkmap-loading">🗺️ 載入地圖引擎中…</div>`;
+  }
+  import("./hkMap.js")
+    .then(({ createHkMap }) => {
+      mapInst = createHkMap(root, { onStatus: setNet });
+      mapInst.onShow();
+    })
+    .catch((err) => {
+      setNet(`地圖暫未載入（${err?.message || "連線錯誤"}）`);
+    })
+    .finally(() => {
+      mapLoading = false;
+    });
+};
+
 const activateView = (name, { push = true, syncHash = true, refreshHome = false } = {}) => {
   const next = VALID_VIEWS.has(name) ? name : "home";
   showView(next, { syncHash, push });
@@ -640,6 +679,10 @@ const activateView = (name, { push = true, syncHash = true, refreshHome = false 
       if (moduleEnabled.citybus !== false) citybusHome.refresh();
       if (moduleEnabled.parking !== false) parkingHome.refresh();
     }
+    return;
+  }
+  if (next === "map") {
+    openMap();
     return;
   }
   if (next === "traffic") {
@@ -692,6 +735,7 @@ const drawer = createDrawer({
   },
   onOpenSettings: (focus = "bus") => settings.open(focus),
   onNavigateHome: () => activateView("home", { push: true, refreshHome: true }),
+  onNavigateMap: () => activateView("map", { push: true }),
   onNavigateTraffic: () => activateView("traffic", { push: true }),
   onNavigateTco: () => activateView("tco", { push: true }),
   onNavigateTransit: () => activateView("transit", { push: true }),
@@ -713,6 +757,7 @@ const drawer = createDrawer({
     transitHub.refreshToggles();
     notifyCommute();
     notes.reload();
+    mapInst?.reloadPrefs?.();
 
     const nextPlace = loadWeatherPlace();
     if (nextPlace) {
