@@ -2,28 +2,25 @@ import "./style.css";
 import { config } from "./config.js";
 import { startClock } from "./clock.js";
 import { createWeather } from "./weather.js";
-import { createBus } from "./bus.js";
+import { createHomeBus } from "./homeBus.js";
 import { createMtr } from "./mtr.js";
 import { createHoliday } from "./holiday.js";
-import { createRadio } from "./radio.js";
 import { createTraffic, noticesForPins, homeNoticeHtml } from "./traffic.js";
 import { createTransitHub } from "./transitHub.js";
-import { createGmb } from "./gmb.js";
-import { createCitybus } from "./citybus.js";
 import { createParking } from "./parking.js";
 import { loadBusSelection } from "./busStore.js";
 import { loadWeatherPlace, districtById } from "./weatherStore.js";
 import { loadMtrSelection } from "./mtrStore.js";
-import { createAppSettings, openWeatherPlacePicker } from "./appSettings.js";
+import { createAppSettings } from "./appSettings.js";
 import {
   loadPanelOrder,
-  savePanelOrder,
   loadCollapsedPanels,
   saveCollapsedPanels,
   enablePanelReorder,
 } from "./panelOrder.js";
 import { escapeHtml } from "./escapeHtml.js";
 import {
+  isModuleOn,
   loadModuleEnabled,
   loadAppearance,
   applyAppearance,
@@ -61,15 +58,21 @@ app.innerHTML = `
     <button type="button" class="menu-btn" id="menu-btn" aria-label="開啟選單">☰</button>
     <div class="brand">
       my helper
-      <small id="brand-sub">個人儀表板</small>
+      <small id="brand-sub">我的巴士儀表板</small>
     </div>
-    <div class="status-pill" id="net-status" aria-live="polite">連線中</div>
+    <div class="status-pill" id="net-status" aria-live="polite">準備就緒</div>
   </header>
 
   <div id="view-home" class="app-view">
-    <div class="home-top-bar">
-      <div id="morning-line" class="morning-line" aria-live="polite"><span class="skel-line is-short"></span></div>
-      <button type="button" class="transit-refresh-btn home-refresh-all" id="home-refresh-all" aria-label="全部重新整理" title="全部重新整理">
+    <div class="home-top-strip" id="home-top-strip">
+      <div class="top-clock-mini" id="clock-strip">
+        <span class="top-clock-time" id="clock-time">--:--</span>
+        <span class="top-clock-date" id="clock-date">—</span>
+      </div>
+      <button type="button" class="top-weather-mini" id="weather-mini" aria-label="前往天氣詳情">
+        <span id="weather-mini-text">🌤️ 天氣</span>
+      </button>
+      <button type="button" class="transit-refresh-btn home-refresh-all" id="home-refresh-all" aria-label="重新整理已開啟項目" title="全部重新整理">
         <svg class="transit-refresh-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6a6 6 0 0 1-6 6c-2.62 0-4.83-1.69-5.65-4H4.26C5.13 16.98 8.28 20 12 20c4.42 0 8-3.58 8-8s-3.58-8-8-8z"/>
         </svg>
@@ -79,32 +82,15 @@ app.innerHTML = `
     <div id="home-traffic" class="home-traffic" hidden></div>
 
     <div id="panel-stack" class="panel-stack">
-      <section class="panel panel-clock" data-panel-id="clock" aria-label="時鐘">
-        <div class="panel-head">
-          <button type="button" class="drag-handle" data-drag-handle aria-label="拖曳調整時鐘位置" title="上下拖曳排序">⋮⋮</button>
-          <h2 class="panel-head-label">時鐘</h2>
-          <button type="button" class="panel-collapse-btn" data-panel-collapse="clock" aria-expanded="true" aria-label="摺疊或展開時鐘" title="摺疊／展開">▾</button>
-        </div>
-        <div class="panel-body">
-          <div class="hero-clock">
-            <div class="clock-time" id="clock-time">--:--</div>
-            <div class="clock-date" id="clock-date">—</div>
-          </div>
-        </div>
-      </section>
-
+      ${panelShell("bus", "bus-title", "我的巴士", "bus-root", "panel-bus", "bus-actions")}
+      ${panelShell("mtr", "mtr-title", "港鐵", "mtr-root")}
       ${panelShell("weather", "weather-title", "天氣", "weather-root")}
       ${panelShell("holiday", "holiday-title", "公眾假期", "holiday-root")}
       ${panelShell("notes", "notes-title", "快速筆記", "notes-root", "panel-notes")}
-      ${panelShell("bus", "bus-title", "巴士", "bus-root", "panel-bus", "bus-actions")}
-      ${panelShell("mtr", "mtr-title", "港鐵", "mtr-root")}
-      ${panelShell("gmb", "gmb-title", "專線小巴", "gmb-root", "panel-gmb", "gmb-actions")}
-      ${panelShell("citybus", "citybus-title", "城巴", "citybus-root", "panel-citybus", "citybus-actions")}
       ${panelShell("parking", "parking-title", "停車場", "parking-root", "panel-parking", "parking-actions")}
-      ${panelShell("radio", "radio-title", "電台", "radio-root")}
     </div>
 
-    <p class="footer-note">公開資料：天文台 · AQHI · 九巴 · 專線小巴 · 城巴 · 港鐵 · 停車場 · 1823 假期 · 運輸署交通消息 · RTHK · 設定只存本機</p>
+    <p class="footer-note">公開資料：九巴 · 城巴 · 專線小巴 · 港鐵 · 天文台 · AQHI · 運輸署 · 醫管局 · 地政總署 · 設定只存本機</p>
   </div>
 
   <div id="view-traffic" class="app-view" hidden>
@@ -114,12 +100,6 @@ app.innerHTML = `
       </div>
       <p class="muted traffic-intro">運輸署特別交通消息：封路、改道、大型活動等（唔係巴士／港鐵 ETA）。</p>
       <div id="traffic-root"></div>
-    </section>
-  </div>
-
-  <div id="view-tco" class="app-view" hidden>
-    <section class="panel tco-page-panel" data-panel-id="tco" aria-label="買車成本">
-      <div id="tco-root"></div>
     </section>
   </div>
 
@@ -137,7 +117,7 @@ app.innerHTML = `
       <div class="panel-head">
         <h2 id="fx-title">外幣／退稅計數</h2>
       </div>
-      <p class="muted split-intro">免稅回贈・簽卡同現金。匯率只存呢部機。</p>
+      <p class="muted split-intro">免稅回贈・簽卡同現金・AA 分帳。匯率只存呢部機。</p>
       <div id="fx-root"></div>
     </section>
   </div>
@@ -194,18 +174,19 @@ const setNet = (text) => {
 
 const viewHome = document.querySelector("#view-home");
 const viewTraffic = document.querySelector("#view-traffic");
-const viewTco = document.querySelector("#view-tco");
 const viewTransit = document.querySelector("#view-transit");
 const viewFx = document.querySelector("#view-fx");
 const viewArcade = document.querySelector("#view-arcade");
 const viewMap = document.querySelector("#view-map");
 const stack = document.querySelector("#panel-stack");
+const clockStrip = document.querySelector("#clock-strip");
+const weatherMini = document.querySelector("#weather-mini");
+const weatherMiniText = document.querySelector("#weather-mini-text");
 
 const VIEW_SUB = {
-  home: "個人儀表板",
+  home: "我的巴士儀表板",
   map: "香港交通天氣地圖",
   traffic: "特別交通消息",
-  tco: "買車成本模擬",
   transit: "交通總覽",
   fx: "外幣／退稅計數",
   arcade: "Arcade",
@@ -232,10 +213,6 @@ const SHORTCUT_META = {
   fx: {
     label: "外幣",
     icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15v1.5h-2V17a3.2 3.2 0 0 1-2.5-1.5l1.3-.8A1.8 1.8 0 0 0 12 15.6c.8 0 1.4-.4 1.4-1s-.4-.9-1.6-1.2c-1.8-.4-2.9-1.1-2.9-2.6a2.6 2.6 0 0 1 2.1-2.5V6.5h2v1.7a3 3 0 0 1 2.1 1.3l-1.3.8a1.6 1.6 0 0 0-1.4-.7c-.8 0-1.3.4-1.3.9s.4.8 1.6 1.1c1.8.5 2.9 1.1 2.9 2.7a2.6 2.6 0 0 1-2 2.7z"/></svg>`,
-  },
-  tco: {
-    label: "買車",
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18.9 6c-.2-.6-.8-1-1.4-1H6.5c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.8 7h10.3l1.1 3.5H5.8L6.8 7zM19 16H5v-3.5h14V16zM7.5 14a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zm9 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>`,
   },
   traffic: {
     label: "路況",
@@ -300,13 +277,12 @@ const showView = (name, { syncHash = true, push = false } = {}) => {
   const next = VALID_VIEWS.has(name) ? name : "home";
   viewHome.hidden = next !== "home";
   viewTraffic.hidden = next !== "traffic";
-  viewTco.hidden = next !== "tco";
   viewTransit.hidden = next !== "transit";
   viewFx.hidden = next !== "fx";
   viewArcade.hidden = next !== "arcade";
   viewMap.hidden = next !== "map";
   if (next !== "map") mapInst?.onHide?.();
-  brandSub.textContent = VIEW_SUB[next] || "個人儀表板";
+  brandSub.textContent = VIEW_SUB[next] || "我的巴士儀表板";
   document.body.dataset.view = next;
   syncBottomTabs(next);
   window.scrollTo(0, 0);
@@ -348,9 +324,11 @@ stack.addEventListener("click", (e) => {
 });
 
 const applyVisibility = () => {
+  if (clockStrip) clockStrip.hidden = !isModuleOn(moduleEnabled, "clock");
+  if (weatherMini) weatherMini.hidden = !isModuleOn(moduleEnabled, "weather");
   stack.querySelectorAll("[data-panel-id]").forEach((el) => {
     const id = el.dataset.panelId;
-    el.hidden = moduleEnabled[id] === false;
+    el.hidden = !isModuleOn(moduleEnabled, id);
   });
 };
 
@@ -358,7 +336,6 @@ const reorder = enablePanelReorder(stack, {
   onReorder: () => setNet("版面順序已更新（本機）"),
 });
 reorder.applyOrder(loadPanelOrder());
-savePanelOrder(loadPanelOrder());
 applyVisibility();
 applyCollapsed();
 
@@ -371,7 +348,7 @@ startClock({
 
 const overlay = document.querySelector("#settings-overlay");
 
-let weatherPlace = loadWeatherPlace();
+let weatherPlace = loadWeatherPlace() || "香港天文台";
 let busSelection = loadBusSelection();
 let mtrSelection = loadMtrSelection();
 
@@ -379,77 +356,47 @@ const weatherTitle = document.querySelector("#weather-title");
 const updateWeatherTitle = (place) => {
   const label = districtById(place)?.nameTc || place;
   weatherTitle.textContent = label ? `天氣 · ${label}` : "天氣";
+  if (weatherMiniText) weatherMiniText.textContent = label ? `🌤️ ${label}` : "🌤️ 天氣";
 };
 
-const morningLineEl = document.querySelector("#morning-line");
-morningLineEl?.addEventListener("click", (e) => {
-  const chip = e.target.closest("[data-jump-panel]");
-  if (!chip) return;
-  const id = chip.dataset.jumpPanel;
-  const panel = stack.querySelector(`[data-panel-id="${id}"]`);
+weatherMini?.addEventListener("click", () => {
+  const panel = stack.querySelector('[data-panel-id="weather"]');
   if (!panel || panel.hidden) return;
-  if (collapsedPanels[id]) {
-    collapsedPanels = saveCollapsedPanels({ ...collapsedPanels, [id]: false });
+  if (collapsedPanels.weather) {
+    collapsedPanels = saveCollapsedPanels({ ...collapsedPanels, weather: false });
     applyCollapsed();
   }
   panel.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-const paintMorning = () => {
-  if (!morningLineEl) return;
-  const w = weather.getDigest();
-  const h = holiday.getDigest();
-  const busSoon = bus.getSoonest();
-  const mtrSoon = mtr.getSoonest();
-  const etas = [
-    busSoon && Number.isFinite(busSoon.mins) ? { ...busSoon, target: "bus" } : null,
-    mtrSoon && Number.isFinite(mtrSoon.mins) ? { ...mtrSoon, target: "mtr" } : null,
-  ].filter(Boolean);
-  etas.sort((a, b) => a.mins - b.mins);
-  const chips = [];
-  if (w && (w.temp != null || w.warning)) {
-    const text = [w.temp != null ? `${w.temp}°` : "", w.warning || ""].filter(Boolean).join(" ");
-    if (text) chips.push({ target: "weather", text });
-  }
-  if (h?.text) chips.push({ target: "holiday", text: h.text });
-  if (etas[0]?.text) chips.push({ target: etas[0].target, text: etas[0].text });
-  if (!chips.length) {
-    morningLineEl.innerHTML = `<span class="skel-line is-short"></span>`;
-    return;
-  }
-  morningLineEl.innerHTML = chips
-    .map(
-      (c) =>
-        `<button type="button" class="morning-chip" data-jump-panel="${escapeHtml(c.target)}">${escapeHtml(c.text)}</button>`
-    )
-    .join("");
-};
-
 const weather = createWeather(document.querySelector("#weather-root"), config.weather, {
   onStatus: setNet,
   onChangePlace: () => settings.open("weather"),
-  onDigest: () => paintMorning(),
 });
 
 const holiday = createHoliday(document.querySelector("#holiday-root"), {
   onStatus: setNet,
-  onDigest: () => paintMorning(),
 });
 
-const bus = createBus(
-  document.querySelector("#bus-root"),
-  document.querySelector("#bus-title"),
-  {
-    onStatus: setNet,
-    actionsEl: document.querySelector("#bus-actions"),
-    onSelectionPersist: (next) => {
-      busSelection = next;
-      transitHub.setBusSelection(next);
-      paintHomeTraffic();
-    },
-    onDigest: () => paintMorning(),
-  }
-);
+const notes = createNotes(document.querySelector("#notes-root"), {
+  onStatus: setNet,
+});
+
+const openTransitMode = (modeId = "bus") => {
+  activateView("transit", { push: true });
+  transitHub.openMode(modeId);
+};
+
+const homeBus = createHomeBus(document.querySelector("#bus-root"), {
+  actionsEl: document.querySelector("#bus-actions"),
+  onStatus: setNet,
+  onOpenHub: (modeId) => openTransitMode(modeId || "bus"),
+  onBusSelectionChange: (next) => {
+    busSelection = next;
+    transitHub.setBusSelection(next);
+    paintHomeTraffic();
+  },
+});
 
 const mtr = createMtr(
   document.querySelector("#mtr-root"),
@@ -465,9 +412,15 @@ const mtr = createMtr(
       transitHub.setMtrSelection(next);
       paintHomeTraffic();
     },
-    onDigest: () => paintMorning(),
   }
 );
+
+const parkingHome = createParking(document.querySelector("#parking-root"), {
+  mode: "home",
+  actionsEl: document.querySelector("#parking-actions"),
+  onStatus: setNet,
+  onOpenHub: () => openTransitMode("parking"),
+});
 
 const pinNeedles = () => {
   const routes = [];
@@ -479,10 +432,19 @@ const pinNeedles = () => {
       .trim();
     if (stop.length >= 2) names.push(stop);
   }
+  for (const p of loadPins("citybus")) {
+    if (p.route) routes.push(p.route);
+    if (p.name && p.name.length >= 2) names.push(p.name);
+  }
   for (const station of mtrSelection?.stations || []) {
     if (station.nameTc) names.push(station.nameTc);
   }
   return { routes, names };
+};
+
+const hasAnyTransitPin = () => {
+  const { routes, names } = pinNeedles();
+  return routes.length > 0 || names.length > 0;
 };
 
 const paintHomeTraffic = () => {
@@ -497,39 +459,80 @@ const traffic = createTraffic(document.querySelector("#traffic-root"), {
   onStatus: setNet,
   onItems: () => paintHomeTraffic(),
 });
-let tco = null;
-let tcoLoading = false;
-const openTco = () => {
-  setNet("買車成本模擬");
-  if (tco) {
-    tco.start();
-    return;
+
+const started = {
+  bus: false,
+  mtr: false,
+  weather: false,
+  holiday: false,
+  notes: false,
+  parking: false,
+  traffic: false,
+};
+
+/** Strictly lazy-start home modules only when enabled (zero disabled network leaks). */
+const ensureModuleStarted = (id) => {
+  if (started[id]) return false;
+  if (id === "bus") {
+    started.bus = true;
+    homeBus.start(busSelection);
+    return true;
   }
-  if (tcoLoading) return;
-  tcoLoading = true;
-  const tcoRoot = document.querySelector("#tco-root");
-  if (tcoRoot) tcoRoot.innerHTML = `<p class="muted">載入模擬器…</p>`;
-  import("./tco.js")
-    .then(({ createTco }) => {
-      tcoLoading = false;
-      tco = createTco(tcoRoot);
-      tco.start();
-    })
-    .catch(() => {
-      tcoLoading = false;
-      if (tcoRoot) tcoRoot.innerHTML = `<p class="error">模擬器暫未載入，請稍後再試。</p>`;
-      setNet("模擬器暫未載入");
-    });
+  if (id === "mtr") {
+    started.mtr = true;
+    mtr.start(mtrSelection);
+    return true;
+  }
+  if (id === "weather") {
+    started.weather = true;
+    weather.start(weatherPlace);
+    return true;
+  }
+  if (id === "holiday") {
+    started.holiday = true;
+    holiday.start();
+    return true;
+  }
+  if (id === "notes") {
+    started.notes = true;
+    notes.start();
+    return true;
+  }
+  if (id === "parking") {
+    started.parking = true;
+    parkingHome.start();
+    return true;
+  }
+  if (id === "traffic") {
+    started.traffic = true;
+    traffic.start();
+    return true;
+  }
+  return false;
 };
 
 const refreshEnabledHome = (next = moduleEnabled, { force = false } = {}) => {
-  if (next.weather !== false) weather.refresh();
-  if (next.holiday !== false) holiday.refresh();
-  if (next.bus !== false) bus.refresh();
-  if (next.mtr !== false) mtr.refresh({ force });
-  if (next.gmb !== false) gmbHome.refresh();
-  if (next.citybus !== false) citybusHome.refresh();
-  if (next.parking !== false) parkingHome.refresh();
+  if (isModuleOn(next, "bus")) {
+    if (!ensureModuleStarted("bus")) homeBus.refresh({ force });
+  }
+  if (isModuleOn(next, "mtr")) {
+    if (!ensureModuleStarted("mtr")) mtr.refresh({ force });
+  }
+  if (isModuleOn(next, "weather")) {
+    if (!ensureModuleStarted("weather")) weather.refresh();
+  }
+  if (isModuleOn(next, "holiday")) {
+    if (!ensureModuleStarted("holiday")) holiday.refresh();
+  }
+  if (isModuleOn(next, "notes")) {
+    ensureModuleStarted("notes");
+  }
+  if (isModuleOn(next, "parking")) {
+    if (!ensureModuleStarted("parking")) parkingHome.refresh();
+  }
+  if (hasAnyTransitPin()) {
+    if (!ensureModuleStarted("traffic")) traffic.refresh();
+  }
 };
 
 makeRefreshController({
@@ -537,8 +540,7 @@ makeRefreshController({
   cooldownMs: 2000,
   onRefresh: () => {
     refreshEnabledHome(moduleEnabled, { force: true });
-    traffic.refresh();
-    setNet("全部資料已重新整理");
+    setNet("已開啟項目全部更新");
   },
 });
 
@@ -560,29 +562,6 @@ commuteBar?.addEventListener("click", (e) => {
   setNet(`通勤場景：${lbl}`);
 });
 
-const openTransitMode = (modeId) => {
-  activateView("transit", { push: true });
-  transitHub.openMode(modeId);
-};
-
-const gmbHome = createGmb(document.querySelector("#gmb-root"), {
-  mode: "home",
-  actionsEl: document.querySelector("#gmb-actions"),
-  onStatus: setNet,
-  onOpenHub: () => openTransitMode("gmb"),
-});
-const citybusHome = createCitybus(document.querySelector("#citybus-root"), {
-  mode: "home",
-  actionsEl: document.querySelector("#citybus-actions"),
-  onStatus: setNet,
-  onOpenHub: () => openTransitMode("citybus"),
-});
-const parkingHome = createParking(document.querySelector("#parking-root"), {
-  mode: "home",
-  actionsEl: document.querySelector("#parking-actions"),
-  onStatus: setNet,
-  onOpenHub: () => openTransitMode("parking"),
-});
 const fxPage = createFxPage(document.querySelector("#fx-root"));
 const transitHub = createTransitHub(document.querySelector("#transit-hub-root"), {
   getEnabled: () => moduleEnabled,
@@ -600,11 +579,13 @@ const transitHub = createTransitHub(document.querySelector("#transit-hub-root"),
   getMtrSelection: () => mtrSelection,
   onBusSelection: (next) => {
     busSelection = next;
-    bus.setSelection(next);
+    homeBus.setKmbSelection(next);
+    paintHomeTraffic();
   },
   onMtrSelection: (next) => {
     mtrSelection = next;
     mtr.setSelection(next);
+    paintHomeTraffic();
   },
   onOpenMtrSettings: () => settings.open("mtr"),
 });
@@ -615,7 +596,9 @@ const settings = createAppSettings({
   onWeatherPlaceChange: (place) => {
     weatherPlace = place;
     updateWeatherTitle(place);
-    weather.setPlace(place);
+    if (isModuleOn(moduleEnabled, "weather")) {
+      if (!ensureModuleStarted("weather")) weather.setPlace(place);
+    }
     setNet("天氣地區已更新（本機）");
   },
   getMtrSelection: () => mtrSelection,
@@ -623,7 +606,10 @@ const settings = createAppSettings({
     mtrSelection = next;
   },
   onMtrChange: (next) => {
-    mtr.setSelection(next);
+    mtrSelection = next;
+    if (isModuleOn(moduleEnabled, "mtr")) {
+      if (!ensureModuleStarted("mtr")) mtr.setSelection(next);
+    }
     setNet("港鐵設定已更新（本機）");
   },
 });
@@ -673,11 +659,9 @@ const activateView = (name, { push = true, syncHash = true, refreshHome = false 
   showView(next, { syncHash, push });
   if (next === "home") {
     if (refreshHome) {
-      if (moduleEnabled.bus !== false) bus.refresh();
-      if (moduleEnabled.mtr !== false) mtr.refresh();
-      if (moduleEnabled.gmb !== false) gmbHome.refresh();
-      if (moduleEnabled.citybus !== false) citybusHome.refresh();
-      if (moduleEnabled.parking !== false) parkingHome.refresh();
+      if (isModuleOn(moduleEnabled, "bus")) homeBus.refresh();
+      if (isModuleOn(moduleEnabled, "mtr") && started.mtr) mtr.refresh();
+      if (isModuleOn(moduleEnabled, "parking") && started.parking) parkingHome.refresh();
     }
     return;
   }
@@ -686,11 +670,7 @@ const activateView = (name, { push = true, syncHash = true, refreshHome = false 
     return;
   }
   if (next === "traffic") {
-    traffic.refresh();
-    return;
-  }
-  if (next === "tco") {
-    openTco();
+    if (!ensureModuleStarted("traffic")) traffic.refresh();
     return;
   }
   if (next === "transit") {
@@ -707,10 +687,6 @@ const activateView = (name, { push = true, syncHash = true, refreshHome = false 
     openArcade();
   }
 };
-
-const notes = createNotes(document.querySelector("#notes-root"), {
-  onStatus: setNet,
-});
 
 const drawer = createDrawer({
   root: document.querySelector("#drawer-root"),
@@ -737,7 +713,6 @@ const drawer = createDrawer({
   onNavigateHome: () => activateView("home", { push: true, refreshHome: true }),
   onNavigateMap: () => activateView("map", { push: true }),
   onNavigateTraffic: () => activateView("traffic", { push: true }),
-  onNavigateTco: () => activateView("tco", { push: true }),
   onNavigateTransit: () => activateView("transit", { push: true }),
   onNavigateFx: () => activateView("fx", { push: true }),
   onNavigateArcade: () => activateView("arcade", { push: true }),
@@ -756,22 +731,22 @@ const drawer = createDrawer({
     applyCollapsed();
     transitHub.refreshToggles();
     notifyCommute();
-    notes.reload();
+    if (started.notes) notes.reload();
     mapInst?.reloadPrefs?.();
 
     const nextPlace = loadWeatherPlace();
     if (nextPlace) {
       weatherPlace = nextPlace;
       updateWeatherTitle(weatherPlace);
-      weather.setPlace(weatherPlace);
+      if (isModuleOn(moduleEnabled, "weather") && started.weather) weather.setPlace(weatherPlace);
     }
 
     busSelection = loadBusSelection();
-    bus.setSelection(busSelection);
+    homeBus.setKmbSelection(busSelection);
     transitHub.setBusSelection(busSelection);
 
     mtrSelection = loadMtrSelection();
-    mtr.setSelection(mtrSelection);
+    if (started.mtr) mtr.setSelection(mtrSelection);
     transitHub.setMtrSelection(mtrSelection);
 
     savePins("gmb", loadPins("gmb"));
@@ -779,7 +754,6 @@ const drawer = createDrawer({
     savePins("parking", loadPins("parking"));
 
     paintHomeTraffic();
-    paintMorning();
     refreshEnabledHome(moduleEnabled);
     setNet("已還原本機備份");
     showToast("已還原本機備份", { durationMs: 3500 });
@@ -815,32 +789,11 @@ const boot = () => {
   const initial = viewFromHash();
   showView(initial, { push: false, syncHash: true });
   updateWeatherTitle(weatherPlace);
-  weather.start(weatherPlace);
-  holiday.start();
-  notes.start();
-  bus.start(busSelection);
-  mtr.start(mtrSelection);
-  gmbHome.start();
-  citybusHome.start();
-  parkingHome.start();
-  createRadio(document.querySelector("#radio-root"), config.radio);
-  traffic.start();
+  refreshEnabledHome(moduleEnabled);
   if (initial !== "home") activateView(initial, { push: false, syncHash: false });
 };
 
-if (!weatherPlace) {
-  openWeatherPlacePicker(overlay, {
-    currentPlace: null,
-    onPick: (place) => {
-      weatherPlace = place;
-      updateWeatherTitle(place);
-      setNet(`天氣地區：${place}`);
-      boot();
-    },
-  });
-} else {
-  boot();
-}
+boot();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

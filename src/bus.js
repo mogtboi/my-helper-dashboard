@@ -44,7 +44,7 @@ function etaDir(bound) {
   return "";
 }
 
-async function loadEtaRows(stopId, route, serviceType, bound) {
+export async function fetchKmbPinEtas(stopId, route, serviceType, bound) {
   const rows = await fetchEta(stopId, route, serviceType);
   const now = Date.now();
   const dir = etaDir(bound);
@@ -73,6 +73,7 @@ async function loadEtaRows(stopId, route, serviceType, bound) {
   ];
   return { items: [], reason: remarks.join("；") };
 }
+const loadEtaRows = fetchKmbPinEtas;
 
 function shortStopName(name) {
   const bare = String(name || "")
@@ -156,7 +157,7 @@ function locateHint(code) {
 export function createBus(
   root,
   titleEl,
-  { onStatus, onSelectionPersist, actionsEl, onDigest, idPrefix = "bus" } = {}
+  { onStatus, onSelectionPersist, actionsEl, idPrefix = "bus" } = {}
 ) {
   let selection = null;
   /** Viewed stop; may be unsaved until ★. */
@@ -171,7 +172,6 @@ export function createBus(
   let backView = "board";
   let searchDraft = "";
   let searchVariant = null;
-  let soonest = null;
   let pinSeq = 0;
   let locatePending = false;
   let locateToken = 0;
@@ -713,6 +713,7 @@ export function createBus(
   };
 
   const refresh = async () => {
+    if (!root.isConnected || root.closest("[hidden]")) return;
     samplePinned();
     if (view === "near" && lastPoint) {
       rankNearby(lastPoint.lat, lastPoint.lng).catch((err) => {
@@ -744,9 +745,9 @@ export function createBus(
   };
 
   const samplePinned = async () => {
+    if (!root.isConnected || root.closest("[hidden]")) return;
     const seq = ++pinSeq;
     const items = selection?.items || [];
-    const rows = new Array(items.length);
     let cursor = 0;
     const worker = async () => {
       while (cursor < items.length) {
@@ -755,26 +756,14 @@ export function createBus(
         try {
           const eta = await loadEtaRows(it.stopId, it.route, it.serviceType || "1", it.bound);
           etaCache.set(it.id, eta);
-          const mins = eta.items?.[0]?.mins;
-          if (mins == null) {
-            rows[idx] = null;
-            continue;
-          }
-          const dest = it.destName || eta.items[0].dest || "";
-          rows[idx] = {
-            mins,
-            text: `${it.route} 往${dest} ${etaWhen(mins)}`.replace(/\s+/g, " ").trim(),
-          };
         } catch {
-          rows[idx] = null;
+          /* keep previous cache */
         }
       }
     };
     await Promise.all(Array.from({ length: Math.min(6, items.length) }, () => worker()));
     if (seq !== pinSeq) return;
-    soonest = rows.filter(Boolean).sort((a, b) => a.mins - b.mins)[0] || null;
     if (view === "board") paintBoardRows();
-    onDigest?.();
     if (items.length) {
       lastFetchAt = Date.now();
       updateFresh();
@@ -1117,7 +1106,6 @@ export function createBus(
     setSelection,
     refresh,
     destroy,
-    getSoonest: () => soonest,
     _base: KMB_BASE,
   };
 }

@@ -10,7 +10,6 @@ import { MTR_LINES } from "./mtrLines.js";
 import { showToast } from "./toast.js";
 import {
   HK_CENTER,
-  resolveAutoMapTheme,
   isEveningCommute,
   resolveCommuteDirection,
   filterCamerasAlongCoords,
@@ -35,38 +34,35 @@ import {
   loadTdCameras,
 } from "./hkMapApi.js";
 
-const STYLE_URLS = {
-  day: "https://tiles.openfreemap.org/styles/positron",
-  night: "https://tiles.openfreemap.org/styles/dark",
-};
-
 const STYLE_CYCLE = [
-  { id: "auto", label: "🔄 自動" },
-  { id: "day", label: "☀️ 日間" },
-  { id: "night", label: "🌙 夜間" },
-  { id: "aerial", label: "🛰️ 實景" },
+  { id: "street", label: "🗺️ 街道圖" },
+  { id: "aerial", label: "🛰️ 航拍" },
 ];
 
-function aerialStyleSpec() {
+function landsdStyleSpec(mode = "street") {
+  const isAerial = mode === "aerial";
+  const basePath = isAerial ? "imagery" : "basemap";
   return {
     version: 8,
     sources: {
-      "landsd-imagery": {
+      "landsd-base": {
         type: "raster",
-        tiles: ["https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png"],
+        tiles: [`https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/${basePath}/WGS84/{z}/{x}/{y}.png`],
         tileSize: 256,
+        minzoom: 10,
         maxzoom: 20,
-        attribution: "Aerial Photograph from Lands Department",
+        attribution: isAerial ? "Aerial Photograph from Lands Department" : "Map from Lands Department",
       },
       "landsd-labels": {
         type: "raster",
         tiles: ["https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png"],
         tileSize: 256,
+        minzoom: 10,
         maxzoom: 20,
       },
     },
     layers: [
-      { id: "landsd-imagery-layer", type: "raster", source: "landsd-imagery" },
+      { id: "landsd-base-layer", type: "raster", source: "landsd-base" },
       { id: "landsd-labels-layer", type: "raster", source: "landsd-labels" },
     ],
   };
@@ -129,12 +125,12 @@ export function createHkMap(root, { onStatus } = {}) {
           <span>🌤️ 載入天氣…</span>
         </button>
         <button type="button" class="hkmap-pill hkmap-style-pill" id="hkmap-style-pill" aria-label="切換地圖外觀">
-          ${STYLE_CYCLE.find((s) => s.id === prefs.styleMode)?.label || "🔄 自動"}
+          ${STYLE_CYCLE.find((s) => s.id === prefs.styleMode)?.label || "🗺️ 街道圖"}
         </button>
       </div>
 
       <div class="hkmap-aerial-credit" id="hkmap-aerial-credit" hidden>
-        實景航拍影像（非即時）· 地政總署 Lands Department
+        底圖：香港地政總署 Lands Department
       </div>
 
       <div class="hkmap-fabs" id="hkmap-fabs">
@@ -218,54 +214,6 @@ export function createHkMap(root, { onStatus } = {}) {
     else map.easeTo({ duration: 550, ...opts });
   };
 
-  /* ---------- 3D Buildings Layer ---------- */
-
-  const sync3DBuildings = () => {
-    if (!map || !map.isStyleLoaded()) return;
-    const layerId = "hkmap-3d-buildings";
-    const want3d = prefs.buildings3d && !prefs.powerSave && currentStyleResolved !== "aerial";
-    const existing = map.getLayer(layerId);
-
-    if (!want3d) {
-      if (existing) map.removeLayer(layerId);
-      if (map.getPitch() > 0) cameraMove({ pitch: 0 });
-      return;
-    }
-
-    if (!existing) {
-      const style = map.getStyle();
-      const vecSrcEntry = Object.entries(style?.sources || {}).find(([, s]) => s.type === "vector");
-      if (!vecSrcEntry) return;
-      const [sourceId] = vecSrcEntry;
-      const isNight = currentStyleResolved === "night";
-      const labelLayerId = (style.layers || []).find((l) => l.type === "symbol" && l.layout?.["text-field"])?.id;
-      try {
-        map.addLayer(
-          {
-            id: layerId,
-            source: sourceId,
-            "source-layer": "building",
-            type: "fill-extrusion",
-            minzoom: 14.5,
-            paint: {
-              "fill-extrusion-color": isNight ? "#2a3946" : "#d8cfc2",
-              "fill-extrusion-height": ["coalesce", ["get", "render_height"], 18],
-              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-              "fill-extrusion-opacity": isNight ? 0.72 : 0.78,
-            },
-          },
-          labelLayerId
-        );
-      } catch {
-        /* style may not expose building source-layer */
-      }
-    }
-
-    if (map.getZoom() >= 14.5 && map.getPitch() < 25) {
-      cameraMove({ pitch: 40 });
-    }
-  };
-
   /* ---------- Route GeoJSON Overlay (Line + Stops) ---------- */
 
   const ROUTE_SRC = "hkmap-route-src";
@@ -343,28 +291,10 @@ export function createHkMap(root, { onStatus } = {}) {
         type: "circle",
         source: STOPS_SRC,
         paint: {
-          "circle-radius": ["case", ["==", ["get", "selected"], 1], 9, 5.5],
+          "circle-radius": ["case", ["==", ["get", "selected"], 1], 9.5, 6],
           "circle-color": ["case", ["==", ["get", "selected"], 1], "#ffffff", color],
           "circle-stroke-color": ["case", ["==", ["get", "selected"], 1], color, "#ffffff"],
           "circle-stroke-width": ["case", ["==", ["get", "selected"], 1], 3.5, 2],
-        },
-      });
-      map.addLayer({
-        id: "hkmap-stops-label",
-        type: "symbol",
-        source: STOPS_SRC,
-        minzoom: 13.2,
-        layout: {
-          "text-field": ["get", "nameTc"],
-          "text-size": 11,
-          "text-offset": [0, 1.35],
-          "text-anchor": "top",
-          "text-optional": true,
-        },
-        paint: {
-          "text-color": currentStyleResolved === "day" ? "#10201a" : "#f2f7f4",
-          "text-halo-color": currentStyleResolved === "day" ? "#ffffff" : "#0b1218",
-          "text-halo-width": 1.6,
         },
       });
       map.on("click", "hkmap-stops-circle", (e) => {
@@ -389,7 +319,6 @@ export function createHkMap(root, { onStatus } = {}) {
         cameraMove({
           center: [target.lng, target.lat],
           zoom: Math.max(map.getZoom(), 14.2),
-          pitch: prefs.buildings3d && !prefs.powerSave && currentStyleResolved !== "aerial" ? 40 : 0,
         });
         return;
       }
@@ -721,12 +650,7 @@ export function createHkMap(root, { onStatus } = {}) {
       return;
     }
 
-    chipsEl.innerHTML = `
-      <button type="button" class="hkmap-chip" data-quick="eal-adm"><span class="hkmap-chip-dot" style="background:#53B7E8"></span>東鐵綫 · 金鐘</button>
-      <button type="button" class="hkmap-chip" data-quick="kmb-1"><span class="hkmap-chip-dot" style="background:#d83b68"></span>九巴 1</button>
-      <button type="button" class="hkmap-chip" data-quick="ctb-969"><span class="hkmap-chip-dot" style="background:#e29d18"></span>城巴 969</button>
-      <button type="button" class="hkmap-chip" data-quick="aed"><span class="hkmap-chip-dot" style="background:#e05a47"></span>🏥 急症室輪候</button>
-    `;
+    chipsEl.innerHTML = `<span class="hkmap-empty-hint">未有收藏路線：於上方搜尋並點 ☆ 加入</span>`;
   };
 
   /* ---------- Bottom Sheet Detail Renderer ---------- */
@@ -891,9 +815,7 @@ export function createHkMap(root, { onStatus } = {}) {
         <button type="button" class="hkmap-pop-pill ${prefs.layers.temps ? "is-on" : ""}" data-layer="temps">🌡️ 分區氣溫</button>
         <button type="button" class="hkmap-pop-pill ${prefs.layers.aed ? "is-on" : ""}" data-layer="aed">🏥 急症室輪候</button>
         <button type="button" class="hkmap-pop-pill ${prefs.layers.cameras ? "is-on" : ""}" data-layer="cameras">📷 沿途快拍</button>
-        <button type="button" class="hkmap-pop-pill ${prefs.buildings3d && !prefs.powerSave ? "is-on" : ""}" data-pref="buildings3d">🏢 3D 建築物</button>
         <button type="button" class="hkmap-pop-pill ${prefs.powerSave ? "is-on" : ""}" data-pref="powerSave">🔋 省電模式</button>
-        <button type="button" class="hkmap-pop-pill" data-action="reset-pitch">🧭 回復俯視</button>
       </div>
       <div class="hkmap-pop-foot">
         <span class="muted">單手按鈕位置</span>
@@ -907,44 +829,43 @@ export function createHkMap(root, { onStatus } = {}) {
 
   /* ---------- Map Initialization & Style Switching ---------- */
 
+  const syncCreditBadge = (mode) => {
+    aerialCredit.hidden = false;
+    aerialCredit.textContent =
+      mode === "aerial"
+        ? "實景航拍影像（非即時）· 香港地政總署 Lands Department"
+        : "底圖：香港地政總署 Lands Department";
+  };
+
   const applyMapStyle = () => {
-    const resolved = resolveAutoMapTheme(prefs.styleMode);
-    aerialCredit.hidden = resolved !== "aerial";
-    stylePill.textContent = STYLE_CYCLE.find((s) => s.id === prefs.styleMode)?.label || "🔄 自動";
+    const resolved = prefs.styleMode === "aerial" ? "aerial" : "street";
+    syncCreditBadge(resolved);
+    stylePill.textContent = STYLE_CYCLE.find((s) => s.id === resolved)?.label || "🗺️ 街道圖";
     if (!map || resolved === currentStyleResolved) return;
     currentStyleResolved = resolved;
-    const styleArg = resolved === "aerial" ? aerialStyleSpec() : STYLE_URLS[resolved];
-    map.setStyle(styleArg);
+    map.setStyle(landsdStyleSpec(resolved));
   };
 
   const initMap = () => {
     if (map) return;
-    currentStyleResolved = resolveAutoMapTheme(prefs.styleMode);
-    aerialCredit.hidden = currentStyleResolved !== "aerial";
-    const styleArg = currentStyleResolved === "aerial" ? aerialStyleSpec() : STYLE_URLS[currentStyleResolved];
+    currentStyleResolved = prefs.styleMode === "aerial" ? "aerial" : "street";
+    syncCreditBadge(currentStyleResolved);
 
     map = new maplibregl.Map({
       container: canvasEl,
-      style: styleArg,
+      style: landsdStyleSpec(currentStyleResolved),
       center: HK_CENTER,
       zoom: 11.4,
-      minZoom: 9.5,
+      minZoom: 10.2,
       maxZoom: 19,
       attributionControl: { compact: true },
     });
 
     map.on("style.load", () => {
-      sync3DBuildings();
       paintRouteOnMap();
       paintTempMarkers();
       paintAedMarkers();
       paintCameraMarkers();
-    });
-
-    map.on("zoomend", () => {
-      if (prefs.buildings3d && !prefs.powerSave && currentStyleResolved !== "aerial") {
-        if (map.getZoom() >= 15.2 && map.getPitch() < 20) cameraMove({ pitch: 40 });
-      }
     });
 
     map.on("click", () => {
@@ -1070,23 +991,10 @@ export function createHkMap(root, { onStatus } = {}) {
     }
     const prefBtn = e.target.closest("[data-pref]");
     if (prefBtn) {
-      const k = prefBtn.dataset.pref;
-      if (k === "buildings3d") {
-        const next3d = !prefs.buildings3d;
-        prefs = saveMapPrefs({ ...prefs, buildings3d: next3d, powerSave: next3d ? false : prefs.powerSave });
-        sync3DBuildings();
-      } else if (k === "powerSave") {
-        const nextPs = !prefs.powerSave;
-        prefs = saveMapPrefs({ ...prefs, powerSave: nextPs, buildings3d: nextPs ? false : prefs.buildings3d });
-        sync3DBuildings();
+      if (prefBtn.dataset.pref === "powerSave") {
+        prefs = saveMapPrefs({ ...prefs, powerSave: !prefs.powerSave });
         scheduleEtaRefresh();
       }
-      paintPopover();
-      return;
-    }
-    if (e.target.closest('[data-action="reset-pitch"]')) {
-      cameraMove({ pitch: 0, bearing: 0 });
-      popoverOpen = false;
       paintPopover();
       return;
     }
@@ -1155,14 +1063,7 @@ export function createHkMap(root, { onStatus } = {}) {
     if (favBtn) {
       const fav = favs.find((f) => f.id === favBtn.dataset.favId);
       if (fav) openTransitItem(fav, { fromFav: true });
-      return;
     }
-    const quick = e.target.closest("[data-quick]")?.dataset.quick;
-    if (!quick) return;
-    if (quick === "eal-adm") openTransitItem({ type: "mtr", lineCode: "EAL", sta: "ADM", staName: "金鐘", dir: "UP" });
-    else if (quick === "kmb-1") openTransitItem({ type: "kmb", route: "1", serviceType: "1", dir: "O", origTc: "竹園邨", destTc: "尖沙咀碼頭" });
-    else if (quick === "ctb-969") openTransitItem({ type: "ctb", route: "969", dir: "outbound", origTc: "天水圍市中心", destTc: "銅鑼灣（摩頓台）" });
-    else if (quick === "aed") openAedDetail();
   });
 
   detailEl.addEventListener("click", (e) => {
@@ -1253,7 +1154,6 @@ export function createHkMap(root, { onStatus } = {}) {
     stageEl.dataset.hand = prefs.handSide;
     paintChips();
     applyMapStyle();
-    sync3DBuildings();
     paintTempMarkers();
     if (prefs.layers.aed) ensureAedLoaded();
     else paintAedMarkers();

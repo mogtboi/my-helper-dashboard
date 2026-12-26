@@ -201,14 +201,13 @@ function rainfallLine(rainfall) {
   return `<div class="muted">雨量 ${a}–${b} mm</div>`;
 }
 
-export function createWeather(root, weatherConfig, { onStatus, onChangePlace, onDigest } = {}) {
+export function createWeather(root, weatherConfig, { onStatus, onChangePlace } = {}) {
   let place = null;
   let last = null;
   let timer = null;
   let forecastOpen = false;
   let lastFetchAt = 0;
   let sunCache = { year: "", data: null };
-  let digest = { temp: null, warning: "" };
 
   const render = () => {
     const district = districtById(place);
@@ -252,9 +251,6 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
       warningText: [...warns.map((w) => w.name), ...warnMsgs].join(" "),
       iconCode: safeIcon,
     });
-    const warning = warns[0]?.name || (warnMsgs[0] ? String(warnMsgs[0]).replace(/\s+/g, " ").slice(0, 18) : "");
-    digest = { temp: hit?.value ?? null, warning };
-    onDigest?.();
     const iconUrl = `${weatherConfig.iconBase}${safeIcon}.png`;
     const iconLabel = HKO_ICON_DESC[safeIcon] || `圖示 ${safeIcon}`;
     const humTrend =
@@ -320,6 +316,7 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
   };
 
   const fetchAll = async () => {
+    if (!root.isConnected || root.closest("[hidden]")) return;
     if (!place || !districtById(place)) {
       render();
       return;
@@ -388,7 +385,7 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
 
   const setPlace = (next) => {
     place = next;
-    fetchAll();
+    if (!root.closest("[hidden]")) fetchAll();
   };
 
   const start = (initialPlace) => {
@@ -415,5 +412,5 @@ export function createWeather(root, weatherConfig, { onStatus, onChangePlace, on
     document.removeEventListener("visibilitychange", onVis);
   };
 
-  return { start, setPlace, refresh: fetchAll, destroy, getDigest: () => digest };
+  return { start, setPlace, refresh: fetchAll, destroy };
 }

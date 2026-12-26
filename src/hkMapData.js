@@ -5,8 +5,7 @@ export const HKMAP_FAVS_KEY = "my-helper.hkmap.favs.v1";
 export const HK_CENTER = [114.172, 22.312];
 
 export const DEFAULT_MAP_PREFS = {
-  styleMode: "auto", // "day" | "night" | "auto" | "aerial"
-  buildings3d: false,
+  styleMode: "street", // "street" | "aerial"
   powerSave: false,
   handSide: "right", // "right" | "left"
   layers: {
@@ -200,12 +199,6 @@ export const FALLBACK_CAMERAS = [
   { key: "TW115F", region: "荃灣", desc: "屯門公路近深井", lng: 114.0604, lat: 22.3672, url: "https://tdcctv.data.one.gov.hk/TW115F.JPG" },
   { key: "TK110F", region: "將軍澳", desc: "翠嶺路近寶順路", lng: 114.2543, lat: 22.3075, url: "https://tdcctv.data.one.gov.hk/TK110F.JPG" },
 ];
-
-export function resolveAutoMapTheme(styleMode = "auto", now = new Date()) {
-  if (styleMode === "day" || styleMode === "night" || styleMode === "aerial") return styleMode;
-  const h = now instanceof Date ? now.getHours() : Number(now) || 12;
-  return h >= 18 || h < 6 ? "night" : "day";
-}
 
 export function isEveningCommute(now = new Date()) {
   const h = now instanceof Date ? now.getHours() : Number(now) || 12;
@@ -504,13 +497,10 @@ export function loadMapPrefs(storage = globalThis.localStorage) {
     const raw = storage?.getItem?.(HKMAP_PREFS_KEY);
     if (!raw) return { ...DEFAULT_MAP_PREFS, layers: { ...DEFAULT_MAP_PREFS.layers } };
     const parsed = JSON.parse(raw);
-    const styleMode = ["day", "night", "auto", "aerial"].includes(parsed?.styleMode)
-      ? parsed.styleMode
-      : DEFAULT_MAP_PREFS.styleMode;
+    const styleMode = parsed?.styleMode === "aerial" ? "aerial" : "street";
     const handSide = parsed?.handSide === "left" ? "left" : "right";
     return {
       styleMode,
-      buildings3d: Boolean(parsed?.buildings3d),
       powerSave: Boolean(parsed?.powerSave),
       handSide,
       layers: {
@@ -526,8 +516,7 @@ export function loadMapPrefs(storage = globalThis.localStorage) {
 
 export function saveMapPrefs(prefs, storage = globalThis.localStorage) {
   const clean = {
-    styleMode: ["day", "night", "auto", "aerial"].includes(prefs?.styleMode) ? prefs.styleMode : "auto",
-    buildings3d: Boolean(prefs?.buildings3d),
+    styleMode: prefs?.styleMode === "aerial" ? "aerial" : "street",
     powerSave: Boolean(prefs?.powerSave),
     handSide: prefs?.handSide === "left" ? "left" : "right",
     layers: {

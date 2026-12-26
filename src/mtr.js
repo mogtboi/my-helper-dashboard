@@ -59,7 +59,6 @@ export function createMtr(
     onOpenSettings,
     setSelectionExternal,
     onSelectionChange,
-    onDigest,
     idPrefix = "mtr",
   } = {}
 ) {
@@ -75,9 +74,10 @@ export function createMtr(
   let freshTimer = null;
   let lastFetchAt = 0;
   let refreshCtrl = null;
-  let soonest = null;
-  let soonSeq = 0;
   let refreshSeq = 0;
+
+  const isHomePanel = idPrefix === "mtr";
+  let searchOpen = !isHomePanel;
 
   const persist = (next) => {
     selection = next;
@@ -97,9 +97,11 @@ export function createMtr(
     if (!row) return;
     const favs = selection?.favorites || [];
     if (!favs.length) {
-      row.innerHTML = `<span class="muted fav-empty">未有常用 · 撳 ★ 釘選呢個站</span>`;
+      row.hidden = true;
+      row.innerHTML = "";
       return;
     }
+    row.hidden = false;
     row.innerHTML = favs
       .map((f) => {
         const color = lineColor(f.line);
@@ -141,23 +143,40 @@ export function createMtr(
 
   const updateFreshLabel = () => {
     const el = root.querySelector(`#${idPrefix}-fresh`);
-    if (el) el.textContent = freshnessLabel(lastFetchAt);
+    if (el) {
+      el.hidden = !lastFetchAt;
+      el.textContent = lastFetchAt ? freshnessLabel(lastFetchAt) : "";
+    }
   };
 
   const paintShell = () => {
     const allStations = selection?.stations || [];
-    const activeScene = idPrefix === "mtr" ? loadCommute().scene : "all";
-    const stations =
-      idPrefix === "mtr"
-        ? allStations.filter((s) => matchesScene(`mtr:${s.id}`, activeScene))
-        : allStations;
+    const activeScene = isHomePanel ? loadCommute().scene : "all";
+    const stations = isHomePanel
+      ? allStations.filter((s) => matchesScene(`mtr:${s.id}`, activeScene))
+      : allStations;
     if (!activeId || !stations.some((s) => s.id === activeId)) {
       activeId = stations[0]?.id || null;
     }
     if (titleEl) titleEl.textContent = "港鐵";
 
+    const showCompactEmpty = isHomePanel && !allStations.length && !browse.line && !searchOpen;
+    if (showCompactEmpty) {
+      root.innerHTML = `
+        <div class="home-empty">
+          <p class="muted">未有收藏港鐵站。</p>
+          <button type="button" class="home-empty-btn" id="${idPrefix}-open-search">＋ 選擇港鐵站</button>
+        </div>
+      `;
+      root.querySelector(`#${idPrefix}-open-search`)?.addEventListener("click", () => {
+        searchOpen = true;
+        paintShell();
+      });
+      return;
+    }
+
     root.innerHTML = `
-      <div class="fav-chip-row" id="${idPrefix}-fav-chips" aria-label="常用港鐵"></div>
+      <div class="fav-chip-row" id="${idPrefix}-fav-chips" aria-label="常用港鐵" hidden></div>
       <div class="bus-toolbar">
         <div class="stop-tabs mtr-tabs" role="tablist" aria-label="已存港鐵站"></div>
         <div class="transit-toolbar-actions">
@@ -169,7 +188,14 @@ export function createMtr(
       </div>
       <div id="${idPrefix}-body"><div class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></div></div>
 
-      <section class="search-sector" aria-labelledby="${idPrefix}-search-title">
+      ${
+        isHomePanel
+          ? `<div class="mtr-search-toggle-row">
+              <button type="button" class="ghost-btn" id="${idPrefix}-toggle-search" aria-expanded="${searchOpen ? "true" : "false"}">${searchOpen ? "收起搵站" : "＋ 搵其他港鐵站"}</button>
+            </div>`
+          : ""
+      }
+      <section class="search-sector" id="${idPrefix}-search-sector" aria-labelledby="${idPrefix}-search-title" ${searchOpen ? "" : "hidden"}>
         <h3 id="${idPrefix}-search-title" class="search-sector-title">搜尋其他港鐵</h3>
         <p class="muted search-sector-hint">按次序：綫 → 方向 → 車站</p>
         <div id="${idPrefix}-wizard" class="mtr-wizard"></div>
@@ -197,6 +223,18 @@ export function createMtr(
       activeId = fav.id;
       paintShell();
       refresh();
+    });
+
+    root.querySelector(`#${idPrefix}-toggle-search`)?.addEventListener("click", () => {
+      searchOpen = !searchOpen;
+      const sec = root.querySelector(`#${idPrefix}-search-sector`);
+      const btn = root.querySelector(`#${idPrefix}-toggle-search`);
+      if (sec) sec.hidden = !searchOpen;
+      if (btn) {
+        btn.setAttribute("aria-expanded", String(searchOpen));
+        btn.textContent = searchOpen ? "收起搵站" : "＋ 搵其他港鐵站";
+      }
+      if (searchOpen) paintWizard();
     });
 
     const tabs = root.querySelector(".mtr-tabs");
@@ -265,7 +303,7 @@ export function createMtr(
       onRefresh: () => refresh({ force: true }),
     });
 
-    paintWizard();
+    if (searchOpen) paintWizard();
     updateStarBtn();
     updateFreshLabel();
   };
@@ -443,41 +481,8 @@ export function createMtr(
     });
   };
 
-  const sampleSoonest = async (prefetchedId = null, prefetchedSched = null) => {
-    const seq = ++soonSeq;
-    const stations = (selection?.stations || []).slice(0, 6);
-    const results = await Promise.all(
-      stations.map(async (sta) => {
-        try {
-          const sched =
-            prefetchedId === sta.id && prefetchedSched
-              ? prefetchedSched
-              : await fetchMtrSchedule(sta.line, sta.sta);
-          return { sta, sched };
-        } catch {
-          return { sta, sched: null };
-        }
-      })
-    );
-    if (seq !== soonSeq) return;
-    let best = null;
-    for (const { sta, sched } of results) {
-      const rows = [...(sched?.up || []), ...(sched?.down || [])];
-      for (const row of rows) {
-        if (row?.valid === "N") continue;
-        const mins = row.ttnt === "0" || row.ttnt === 0 ? 0 : Number(row.ttnt);
-        if (!Number.isFinite(mins)) continue;
-        if (!best || mins < best.mins) {
-          const when = mins === 0 ? "即將" : `${mins}分`;
-          best = { mins, text: `${sta.nameTc} ${when}` };
-        }
-      }
-    }
-    soonest = best;
-    onDigest?.();
-  };
-
   const refresh = async ({ force = false } = {}) => {
+    if (!root.isConnected || root.closest("[hidden]")) return;
     const body = root.querySelector(`#${idPrefix}-body`);
     if (!body || !selection) return;
     const seq = ++refreshSeq;
@@ -546,7 +551,6 @@ export function createMtr(
       updateFreshLabel();
       updateStarBtn();
       onStatus?.("港鐵已更新");
-      sampleSoonest(station.id, sched);
     } catch (e) {
       if (seq !== refreshSeq) return;
       if (lastHtml) {
@@ -576,6 +580,7 @@ export function createMtr(
   const unsubCommute =
     idPrefix === "mtr"
       ? subscribeCommute(() => {
+          if (!root.isConnected || root.closest("[hidden]")) return;
           paintShell();
           refresh();
         })
@@ -600,5 +605,5 @@ export function createMtr(
     unsubCommute();
   };
 
-  return { start, setSelection, refresh, destroy, getSoonest: () => soonest };
+  return { start, setSelection, refresh, destroy };
 }

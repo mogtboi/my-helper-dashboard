@@ -61,13 +61,6 @@ import {
 import { BACKUP_KEYS, exportBackupObject, importBackupText } from "../src/backup.js";
 import { weatherTip, forecastHtml } from "../src/weather.js";
 import {
-  calcRemainingLoan,
-  simulateCashflowOpportunity,
-  simulateBuyVsTransport,
-  simulateEvVsIce,
-  PRESETS,
-} from "../src/tcoCalc.js";
-import {
   haversineMeters,
   normalizeStopName,
   rankStopsByDistance,
@@ -75,7 +68,18 @@ import {
 } from "../src/kmbApi.js";
 import { sharedNoticeTime, noticesForPins, homeNoticeHtml } from "../src/traffic.js";
 import { vacancyStatus, regionOfPark } from "../src/parking.js";
-import { loadCollapsedPanels, saveCollapsedPanels } from "../src/panelOrder.js";
+import {
+  DEFAULT_PANEL_ORDER,
+  loadPanelOrder,
+  savePanelOrder,
+  loadCollapsedPanels,
+  saveCollapsedPanels,
+} from "../src/panelOrder.js";
+import {
+  buildUnifiedBusList,
+  filterUnifiedBusList,
+  formatUnifiedEta,
+} from "../src/homeBus.js";
 import {
   loadCommute,
   setCommuteScene,
@@ -127,7 +131,6 @@ import {
   HKMAP_PREFS_KEY,
   HKMAP_FAVS_KEY,
   MTR_STATION_COORDS,
-  resolveAutoMapTheme,
   resolveCommuteDirection,
   parseAedResponse,
   parseTdCameraCsv,
@@ -232,9 +235,18 @@ test("prefsStore appearance light/dark + accents + shortcut + module toggles wor
   assert.equal(saveAppearance({ shortcut: "invalid" }).shortcut, "none");
   assert.doesNotThrow(() => applyAppearance(saved));
 
-  saveModuleEnabled({ gmb: true, weather: false });
+  const defaults = loadModuleEnabled();
+  assert.equal(defaults.bus, true);
+  assert.equal(defaults.mtr, true);
+  assert.equal(defaults.clock, true);
+  assert.equal(defaults.weather, true);
+  assert.equal(defaults.holiday, false);
+  assert.equal(defaults.notes, false);
+  assert.equal(defaults.parking, false);
+
+  saveModuleEnabled({ parking: true, weather: false });
   const mods = loadModuleEnabled();
-  assert.equal(mods.gmb, true);
+  assert.equal(mods.parking, true);
   assert.equal(mods.weather, false);
 });
 
@@ -292,50 +304,57 @@ test("weatherTip differentiates rain/heat/UV and forecastHtml escapes XSS", () =
   assert.match(html, /晴 &amp; &quot;熱&quot;/);
 });
 
-test("tcoCalc loan payoff, compounding cashflow, $0 parking/tunnel simulations", () => {
-  assert.equal(calcRemainingLoan(200000, 3, 5, "APR", 0), 200000);
-  assert.equal(calcRemainingLoan(200000, 3, 5, "APR", 60), 0);
-  const aprMid = calcRemainingLoan(200000, 4, 5, "APR", 24);
-  const flatMid = calcRemainingLoan(200000, 2.5, 5, "FLAT", 24);
-  assert.ok(aprMid > 100000 && aprMid < 200000);
-  assert.ok(flatMid > 100000 && flatMid < 200000);
+test("homeBus merges KMB, Citybus, and GMB pins with preserved commute keys and formats ETAs cleanly", () => {
+  assert.deepEqual(buildUnifiedBusList({ kmbItems: [], ctbPins: [], gmbPins: [] }), []);
 
-  const opp = simulateCashflowOpportunity({
-    down: 60000,
-    loanMonthlyPayment: 4000,
-    loanMonths: 60,
-    annualOps: 24000,
-    yearlyTaxSaves: [0, 0, 0, 0, 0],
-    altTransportMonthly: 2000,
-    horizonYears: 5,
-    annualReturnPct: 6,
+  const merged = buildUnifiedBusList({
+    kmbItems: [
+      { id: "1A::ABC123::outbound", route: "1A", bound: "outbound", serviceType: "1", stopId: "ABC123", stopName: "旺角奶路臣街", destName: "尖沙咀碼頭" },
+    ],
+    ctbPins: [
+      { stop: "001234", route: "969", dir: "O", name: "天水圍市中心總站", dest: "銅鑼灣（摩頓台）" },
+    ],
+    gmbPins: [
+      { routeId: "2001", routeSeq: "1", stopSeq: "3", stopId: "99", routeCode: "808", region: "NT", name: "威爾斯親王醫院", orig: "錦英苑", dest: "威爾斯親王醫院" },
+    ],
   });
-  assert.equal(opp.yearEnds.length, 5);
-  assert.ok(opp.final > 60000);
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].commuteKey, "bus:1A::ABC123::outbound");
+  assert.equal(merged[1].commuteKey, "citybus:001234-969-O");
+  assert.equal(merged[2].commuteKey, "gmb:2001-1-3");
 
-  const zeroPark = simulateBuyVsTransport({
-    ...PRESETS.evFamily,
-    horizon: 5,
-    monthlyParking: 0,
-    monthlyHourlyTunnel: 0,
-    corpTaxEnabled: false,
-    corpTaxRatePct: 16.5,
-  });
-  assert.equal(zeroPark.mode, "buyVsTransport");
-  assert.equal(zeroPark.years.length, 5);
-  assert.ok(Number.isFinite(zeroPark.buyNetTco));
+  cycleItemScene("bus:1A::ABC123::outbound"); // -> work
+  cycleItemScene("citybus:001234-969-O");
+  cycleItemScene("citybus:001234-969-O"); // -> home
+  const workOnly = filterUnifiedBusList(merged, "work", loadCommute());
+  assert.equal(workOnly.length, 1);
+  assert.equal(workOnly[0].op, "kmb");
 
-  const evIce = simulateEvVsIce({
-    ...PRESETS.evFamily,
-    horizon: 5,
-    monthlyParking: 0,
-    monthlyHourlyTunnel: 0,
-    corpTaxEnabled: true,
-    corpTaxRatePct: 16.5,
+  const homeOnly = filterUnifiedBusList(merged, "home", loadCommute());
+  assert.equal(homeOnly.length, 1);
+  assert.equal(homeOnly[0].op, "ctb");
+
+  assert.equal(formatUnifiedEta(null).loading, true);
+  assert.equal(formatUnifiedEta({ mins: [0, 7, 15], note: "" }).primary, "即將");
+  assert.equal(formatUnifiedEta({ mins: [0, 7, 15], note: "" }).soon, true);
+  assert.equal(formatUnifiedEta({ mins: [4, 12], note: "原定班次" }).sub, "12分 · 原定班次");
+  assert.equal(formatUnifiedEta({ mins: [], err: "逾時" }).primary, "暫無");
+
+  // Extreme 40+ char names & XSS payloads remain plain text when escaped
+  const extreme = buildUnifiedBusList({
+    kmbItems: [{
+      id: "968X::S1::outbound",
+      route: "968X",
+      bound: "outbound",
+      stopId: "S1",
+      stopName: "元朗西鐵站公共運輸交匯處超級極長車站名稱測試超過四十個字元點點點點點點測試測試測試",
+      destName: "往 銅鑼灣<img src=x onerror=alert(1)>",
+    }],
   });
-  assert.equal(evIce.mode, "evVsIce");
-  assert.equal(evIce.years.length, 5);
-  assert.ok(evIce.corpTaxTotal > 0);
+  assert.equal(extreme.length, 1);
+  assert.ok(extreme[0].stopName.length > 40);
+  assert.equal(extreme[0].dest, "銅鑼灣<img src=x onerror=alert(1)>");
+  assert.equal(escapeHtml(extreme[0].dest).includes("<img"), false);
 });
 
 test("kmbApi distance, normalization, and opposite stop selection work deterministically", () => {
@@ -412,10 +431,22 @@ test("worker proxy validates query parameters (400) and rejects unknown paths (4
   assert.equal(badSvc.status, 400);
 });
 
-test("panelOrder collapse store persists only valid panel ids", () => {
+test("panelOrder collapse store persists only valid panel ids and migrates legacy default order", () => {
   assert.deepEqual(loadCollapsedPanels(), {});
-  saveCollapsedPanels({ weather: true, radio: true, unknown: true, bus: false });
-  assert.deepEqual(loadCollapsedPanels(), { weather: true, radio: true });
+  saveCollapsedPanels({ weather: true, mtr: true, radio: true, unknown: true, bus: false });
+  assert.deepEqual(loadCollapsedPanels(), { weather: true, mtr: true });
+
+  // Untouched legacy default order auto-migrates to new bus-first order
+  globalThis.localStorage.setItem(
+    "my-helper.panel-order.v1",
+    JSON.stringify(["clock", "weather", "holiday", "notes", "bus", "mtr", "gmb", "citybus", "parking", "radio"])
+  );
+  assert.deepEqual(loadPanelOrder(), DEFAULT_PANEL_ORDER);
+  assert.equal(loadPanelOrder()[0], "bus");
+
+  // User-customized order is preserved (filtering removed panels)
+  savePanelOrder(["mtr", "bus", "weather", "notes", "holiday", "parking"]);
+  assert.equal(loadPanelOrder()[0], "mtr");
 });
 
 test("jpQuiz stats track streak/best and vocab modes never leak romaji into choices", () => {
@@ -672,22 +703,20 @@ test("hkMapData covers all MTR stations, unified search, AED/TD parsers, commute
   assert.equal(near.length, 1);
   assert.equal(filterCamerasAlongCoords(cams, [[113.97, 22.4]], 400).length, 0);
 
-  // Auto map theme & commute direction
-  assert.equal(resolveAutoMapTheme("auto", 9), "day");
-  assert.equal(resolveAutoMapTheme("auto", 21), "night");
-  assert.equal(resolveAutoMapTheme("aerial", 21), "aerial");
-
+  // Commute direction
   const fav = { id: "kmb:1", type: "kmb", morningDir: "O", dir: "O", autoCommute: true };
   assert.equal(resolveCommuteDirection(fav, 8), "O");
   assert.equal(resolveCommuteDirection(fav, 18), "I");
 
-  // Prefs, favs, and backup allowlist
-  saveMapPrefs({ styleMode: "night", buildings3d: true, powerSave: false, handSide: "left", layers: { temps: true, aed: true, cameras: false } });
-  const loadedPrefs = loadMapPrefs();
-  assert.equal(loadedPrefs.styleMode, "night");
-  assert.equal(loadedPrefs.buildings3d, true);
-  assert.equal(loadedPrefs.handSide, "left");
-  assert.equal(loadedPrefs.layers.aed, true);
+  // Prefs normalize legacy styleMode (e.g. "night") -> "street", preserve "aerial"
+  saveMapPrefs({ styleMode: "night", powerSave: false, handSide: "left", layers: { temps: true, aed: true, cameras: false } });
+  const normalizedPrefs = loadMapPrefs();
+  assert.equal(normalizedPrefs.styleMode, "street");
+  assert.equal(normalizedPrefs.handSide, "left");
+  assert.equal(normalizedPrefs.layers.aed, true);
+
+  saveMapPrefs({ styleMode: "aerial", powerSave: true, handSide: "right", layers: { temps: false, aed: false, cameras: true } });
+  assert.equal(loadMapPrefs().styleMode, "aerial");
 
   assert.equal(toggleMapFav(fav).saved, true);
   assert.equal(loadMapFavs().length, 1);

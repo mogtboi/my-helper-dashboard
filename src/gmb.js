@@ -1,16 +1,5 @@
 import { escapeHtml } from "./escapeHtml.js";
 import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
-import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
-import { showToast } from "./toast.js";
-import {
-  loadCommute,
-  getItemScene,
-  cycleItemScene,
-  matchesScene,
-  sceneTagLabel,
-  subscribeCommute,
-  setCommuteScene,
-} from "./commuteStore.js";
 
 const GMB_BASE = "https://data.etagmb.gov.hk";
 const REGIONS = [
@@ -45,7 +34,21 @@ function etaText(row) {
   return remark || "暫無班次";
 }
 
-export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOpenHub = null } = {}) {
+export function gmbPinId(pin) {
+  return `${pin.routeId}-${pin.routeSeq}-${pin.stopSeq}`;
+}
+
+export async function fetchGmbPinEtas(routeId, routeSeq, stopSeq) {
+  const url = `${GMB_BASE}/eta/route-stop/${encodeURIComponent(routeId)}/${encodeURIComponent(routeSeq)}/${encodeURIComponent(stopSeq)}`;
+  const res = await loadJson(url);
+  if (!res.ok) return { ok: false, rows: [], message: res.message || "到站資料暫無" };
+  const eta = res.data?.data?.eta;
+  return { ok: true, rows: Array.isArray(eta) ? eta.slice(0, 3) : [], message: "" };
+}
+
+export { etaText as formatGmbEta };
+
+export function createGmb(root, { onStatus } = {}) {
   const state = {
     region: "KLN",
     query: "",
@@ -59,103 +62,13 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
     loading: false,
   };
   let pins = loadPins("gmb");
-  let homeEtas = {};
-  let timer = null;
-  let lastHomeFetchAt = 0;
-  let freshTimer = null;
-  let freshLabelEl = null;
-
-  const paintFreshness = () => {
-    if (freshLabelEl) freshLabelEl.textContent = freshnessLabel(lastHomeFetchAt);
-  };
-
-  if (mode === "home" && actionsEl) {
-    actionsEl.innerHTML = freshnessBarHtml("gmb");
-    freshLabelEl = actionsEl.querySelector("#gmb-fresh");
-    makeRefreshController({
-      button: actionsEl.querySelector("#gmb-refresh"),
-      onRefresh: () => refreshHome(),
-    });
-  }
 
   const unsub = subscribePins("gmb", (next) => {
     pins = next;
-    if (mode === "home") refreshHome();
-    else paint();
-  });
-  const unsubCommute = subscribeCommute(() => {
-    if (mode === "home") paintHome();
+    paint();
   });
 
-  const pinId = (pin) => `${pin.routeId}-${pin.routeSeq}-${pin.stopSeq}`;
-
-  const paintHome = () => {
-    if (!pins.length) {
-      root.innerHTML = `<div class="home-empty">
-        <p class="muted">未有釘選小巴路線。</p>
-        ${onOpenHub ? `<button type="button" class="home-empty-btn" data-open-hub>去交通總覽新增 →</button>` : ""}
-      </div>`;
-      return;
-    }
-    const activeScene = loadCommute().scene;
-    const shown = pins.filter((pin) => matchesScene(`gmb:${pinId(pin)}`, activeScene));
-    if (!shown.length) {
-      root.innerHTML = `<div class="home-empty">
-        <p class="muted">呢個場景未標記小巴路線。</p>
-        <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>
-      </div>`;
-      return;
-    }
-    root.innerHTML = shown
-      .map((pin) => {
-        const rows = homeEtas[pinId(pin)];
-        const body = Array.isArray(rows)
-          ? rows.length
-            ? rows.map((row) => `<li>${escapeHtml(etaText(row))}</li>`).join("")
-            : `<li>暫時冇班次</li>`
-          : `<li class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></li>`;
-        const id = pinId(pin);
-        const tag = getItemScene(`gmb:${id}`);
-        return `<article class="transit-pin">
-          <div class="transit-pin-head">
-            <h3>${escapeHtml(pin.routeCode)} ${escapeHtml(pin.orig || "")} → ${escapeHtml(pin.dest || "")}</h3>
-            <button type="button" class="scene-tag-btn${tag !== "all" ? " is-tagged" : ""}" data-home-scene="${escapeHtml(id)}" title="切換返工／放工標籤">${escapeHtml(sceneTagLabel(tag))}</button>
-            <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.routeCode || "")}">✕</button>
-          </div>
-          <p>${escapeHtml(pin.name || "")}</p>
-          <ul class="transit-etas">${body}</ul>
-        </article>`;
-      })
-      .join("");
-  };
-
-  const refreshHome = async () => {
-    if (mode === "home" && (!root.isConnected || root.closest("[hidden]"))) return;
-    paintHome();
-    if (!pins.length) return;
-    const next = {};
-    let anyOk = false;
-    await Promise.all(
-      pins.map(async (pin) => {
-        const url = `${GMB_BASE}/eta/route-stop/${encodeURIComponent(pin.routeId)}/${encodeURIComponent(pin.routeSeq)}/${encodeURIComponent(pin.stopSeq)}`;
-        const res = await loadJson(url);
-        if (!res.ok) {
-          next[pinId(pin)] = [{ remarks_tc: res.message || "到站資料暫無" }];
-          return;
-        }
-        anyOk = true;
-        const eta = res.data?.data?.eta;
-        next[pinId(pin)] = Array.isArray(eta) ? eta.slice(0, 3) : [];
-      })
-    );
-    homeEtas = next;
-    if (anyOk) {
-      lastHomeFetchAt = Date.now();
-      paintFreshness();
-    }
-    paintHome();
-    onStatus?.("專線小巴已更新");
-  };
+  const pinId = gmbPinId;
 
   const paint = () => {
     const regionBtns = REGIONS.map(
@@ -312,40 +225,6 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
   };
 
   root.addEventListener("click", (e) => {
-    if (e.target.closest("[data-reset-scene]")) {
-      setCommuteScene("all");
-      return;
-    }
-    const sceneBtn = e.target.closest("[data-home-scene]");
-    if (sceneBtn) {
-      const nextTag = cycleItemScene(`gmb:${sceneBtn.dataset.homeScene}`);
-      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
-      return;
-    }
-    if (e.target.closest("[data-open-hub]")) {
-      onOpenHub?.();
-      return;
-    }
-    const unpinBtn = e.target.closest("[data-home-unpin]");
-    if (unpinBtn) {
-      const id = unpinBtn.dataset.homeUnpin || "";
-      const removed = pins.find((row) => pinId(row) === id);
-      if (!removed) return;
-      const prevPins = pins.slice();
-      pins = pins.filter((row) => pinId(row) !== id);
-      savePins("gmb", pins);
-      if (mode === "home") paintHome();
-      onStatus?.("已取消釘選");
-      const label = `${removed.routeCode || ""} ${removed.name || ""}`.trim();
-      showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
-        onAction: () => {
-          pins = prevPins;
-          savePins("gmb", pins);
-          onStatus?.("已復原釘選");
-        },
-      });
-      return;
-    }
     const region = e.target.closest("[data-gmb-region]");
     if (region) {
       state.region = region.dataset.gmbRegion || "KLN";
@@ -377,27 +256,13 @@ export function createGmb(root, { mode = "hub", actionsEl = null, onStatus, onOp
 
   return {
     start() {
-      if (mode === "home") {
-        refreshHome();
-        if (!timer) timer = setInterval(refreshHome, 60000);
-        if (actionsEl && !freshTimer) {
-          paintFreshness();
-          freshTimer = setInterval(paintFreshness, 1000);
-        }
-        return;
-      }
       paint();
     },
     refresh() {
-      if (mode === "home") refreshHome();
+      paint();
     },
     destroy() {
-      if (timer) clearInterval(timer);
-      if (freshTimer) clearInterval(freshTimer);
-      timer = null;
-      freshTimer = null;
       unsub();
-      unsubCommute();
     },
   };
 }

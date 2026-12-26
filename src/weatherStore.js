@@ -32,7 +32,15 @@ export const WEATHER_DISTRICTS = [
 /** @deprecated use WEATHER_DISTRICTS — kept for settings UI label list */
 export const WEATHER_PLACES = WEATHER_DISTRICTS.map((d) => d.id);
 
+const HKO_DEFAULT_DISTRICT = {
+  id: "香港天文台",
+  nameTc: "香港天文台",
+  hkoTemp: "香港天文台",
+  hkoRain: "油尖旺",
+};
+
 export function districtById(id) {
+  if (id === HKO_DEFAULT_DISTRICT.id) return HKO_DEFAULT_DISTRICT;
   return WEATHER_DISTRICTS.find((d) => d.id === id) || null;
 }
 

@@ -60,6 +60,10 @@ body {
   max-width: 100%;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 #app,
 .app-view,
 .view,
@@ -75,11 +79,6 @@ body {
 .route-option,
 .drawer-cat-link-title,
 .drawer-cat-link-blurb,
-.tco-page,
-.tco-page-panel,
-.tco-chart-wrap,
-.tco-kpi-grid,
-.tco-section,
 .split-page,
 .split-page-panel,
 .split-tabs,
@@ -90,7 +89,10 @@ body {
 .arcade-page,
 .arcade-page-panel,
 .arcade-grid,
-.arcade-card {
+.arcade-card,
+.ubus-main,
+.ubus-dest,
+.ubus-stop {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -117,7 +119,6 @@ body {
   justify-content: space-between;
   gap: 0.55rem;
   margin-bottom: 0.55rem;
-  animation: rise-in 0.7s ease-out both;
 }
 
 .menu-btn {
@@ -135,30 +136,38 @@ body {
 }
 
 .brand {
-  flex: 1;
-  font-size: clamp(1.45rem, 5.8vw, 2rem);
+  flex: 1 0 auto;
+  min-width: fit-content;
+  font-size: clamp(1.38rem, 5.4vw, 1.95rem);
   letter-spacing: 0.01em;
-  line-height: 1.05;
-  color: #f2f5f3;
+  line-height: 1.08;
+  color: var(--ink);
+  white-space: nowrap;
   text-shadow: 0 0 24px rgba(var(--accent-rgb), 0.25);
 }
 
 .brand small {
   display: block;
-  margin-top: 0.2rem;
-  font-size: 0.78rem;
+  margin-top: 0.18rem;
+  font-size: 0.76rem;
   font-weight: 400;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--ink-soft);
+  white-space: nowrap;
 }
 
 .status-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.72rem;
   color: var(--ink-soft);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.28rem 0.65rem;
+  padding: 0.28rem 0.62rem;
   white-space: nowrap;
 }
 
@@ -191,7 +200,7 @@ body {
   flex: 1;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #dce8e1;
+  color: var(--ink);
   letter-spacing: 0.03em;
 }
 
@@ -284,7 +293,6 @@ body {
   padding: 0.85rem 0.95rem 0.95rem;
   box-shadow: var(--shadow);
   backdrop-filter: blur(10px);
-  animation: rise-in 0.8s ease-out both;
 }
 
 /* Semantic card edges — fixed per panel, not driven by user accent */
@@ -310,15 +318,6 @@ body {
 .panel[data-panel-id="mtr"] {
   border-color: #45b06c;
   box-shadow: var(--shadow), 0 0 0 1px rgba(69, 176, 108, 0.18);
-}
-
-.panel[data-panel-id="radio"] {
-  border-color: #9b7ed9;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(155, 126, 217, 0.18);
-}
-
-.panel-clock .hero-clock {
-  animation: none;
 }
 
 .weather-row {
@@ -426,21 +425,6 @@ body {
   line-height: 1.35;
   white-space: normal;
   overflow: visible;
-}
-
-.panel[data-panel-id="gmb"] {
-  border-color: #1f8a4c;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(31, 138, 76, 0.18);
-}
-
-.panel[data-panel-id="citybus"] {
-  border-color: #e08a2c;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(224, 138, 44, 0.18);
-}
-
-.panel[data-panel-id="parking"] {
-  border-color: #1aa3a8;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(26, 163, 168, 0.18);
 }
 
 .transit-hub-panel,
@@ -1355,38 +1339,6 @@ body {
   word-break: break-word;
 }
 
-.radio-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.75rem;
-}
-
-.play-btn {
-  min-width: 6.5rem;
-  background: var(--accent-warm);
-  border-color: transparent;
-  color: #1c1408;
-  font-weight: 700;
-}
-
-.play-btn[data-playing="true"] {
-  background: var(--accent);
-  color: #0a1510;
-}
-
-.radio-status {
-  min-height: 1.2em;
-}
-
-.radio-fallback {
-  margin: 0.35rem 0 0;
-}
-
-.radio-fallback a {
-  color: var(--accent);
-}
-
 .mtr-add-wizard {
   margin-top: 0.35rem;
 }
@@ -1905,348 +1857,6 @@ body.sheet-open .brand {
 }
 
 
-/* —— 買車成本 TCO simulator —— */
-.panel[data-panel-id="tco"] {
-  border-color: #5aa7d6;
-  box-shadow: var(--shadow), 0 0 0 1px rgba(90, 167, 214, 0.2);
-  padding: 0.75rem;
-}
-
-.tco-page {
-  display: grid;
-  gap: 0.85rem;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.tco-hero {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.tco-title {
-  margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.tco-sub {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.tco-presets,
-.tco-mode-tabs,
-.tco-type-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.tco-chip,
-.tco-mode-tab,
-.tco-type-tab,
-.tco-loan-tab,
-.tco-tax-tab {
-  appearance: none;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--ink-soft);
-  border-radius: 999px;
-  padding: 0.4rem 0.7rem;
-  font: inherit;
-  font-size: 0.78rem;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.tco-chip:active,
-.tco-mode-tab[aria-selected="true"],
-.tco-type-tab[aria-selected="true"],
-.tco-loan-tab[aria-selected="true"],
-.tco-tax-tab[aria-selected="true"] {
-  background: rgba(90, 167, 214, 0.2);
-  border-color: rgba(90, 167, 214, 0.55);
-  color: #cfe9f8;
-}
-
-.tco-modebar {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.65rem;
-  border-radius: 0.95rem;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.tco-horizon {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-}
-
-.tco-horizon input[type="range"] {
-  flex: 1;
-  min-width: 0;
-}
-
-.tco-kpi-grid {
-  display: grid;
-  gap: 0.55rem;
-}
-
-@media (min-width: 560px) {
-  .tco-kpi-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.tco-kpi {
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.95rem;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
-  border-left-width: 4px;
-  min-width: 0;
-}
-
-.tco-kpi-a { border-left-color: #5aa7d6; }
-.tco-kpi-b { border-left-color: #5fbf95; }
-.tco-kpi-c { border-left-color: #d4a15a; }
-.tco-kpi-d { border-left-color: #9b7ed9; }
-
-.tco-kpi-label {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--ink-soft);
-  margin-bottom: 0.25rem;
-  overflow-wrap: anywhere;
-}
-
-.tco-kpi-main {
-  display: block;
-  font-size: 1.35rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.tco-kpi-verdict {
-  font-size: 1.15rem;
-}
-
-.tco-kpi-badge {
-  display: inline-block;
-  margin-top: 0.35rem;
-  font-size: 0.7rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  color: var(--ink-soft);
-}
-
-.tco-kpi-subs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-top: 0.55rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.72rem;
-}
-
-.tco-kpi-subs b {
-  display: block;
-  margin-top: 0.1rem;
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
-.tco-kpi-note {
-  margin: 0.45rem 0 0;
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-.tco-chart-wrap {
-  padding: 0.65rem;
-  border-radius: 0.95rem;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
-  min-width: 0;
-}
-
-.tco-chart-wrap canvas {
-  width: 100% !important;
-  max-width: 100%;
-  height: 220px !important;
-}
-
-.tco-sec-h {
-  margin: 0 0 0.45rem;
-  font-size: 0.9rem;
-}
-
-.tco-section {
-  border: 1px solid var(--line);
-  border-radius: 0.95rem;
-  background: rgba(255, 255, 255, 0.03);
-  padding: 0.15rem 0.7rem 0.7rem;
-}
-
-.tco-section > summary {
-  cursor: pointer;
-  font-weight: 600;
-  padding: 0.65rem 0.15rem;
-  list-style: none;
-}
-
-.tco-section > summary::-webkit-details-marker {
-  display: none;
-}
-
-.tco-sec-body {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.tco-field {
-  display: grid;
-  gap: 0.3rem;
-  font-size: 0.82rem;
-}
-
-.tco-field-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: baseline;
-}
-
-.tco-field-top b {
-  font-variant-numeric: tabular-nums;
-  color: #cfe9f8;
-  overflow-wrap: anywhere;
-}
-
-.tco-field input[type="number"],
-.tco-fees input,
-.tco-helper input,
-.tco-inline-num input {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  padding: 0.4rem 0.55rem;
-  border-radius: 0.65rem;
-  border: 1px solid var(--line);
-  background: #0d1114;
-  color: var(--ink);
-}
-
-.tco-field input[type="range"],
-.tco-horizon input[type="range"] {
-  width: 100%;
-  accent-color: #5aa7d6;
-}
-
-.tco-field input[type="range"].emerald,
-.tco-field input.emerald {
-  accent-color: #5fbf95;
-}
-
-.tco-field input[type="range"].amber {
-  accent-color: #d4a15a;
-}
-
-.tco-mini-grid,
-.tco-fees,
-.tco-helper-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  font-size: 0.78rem;
-}
-
-.tco-fees label,
-.tco-helper label {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.tco-loan-box,
-.tco-energy-box,
-.tco-ice-box,
-.tco-tax-details {
-  padding: 0.65rem;
-  border-radius: 0.85rem;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.18);
-  display: grid;
-  gap: 0.55rem;
-}
-
-.tco-inline-num {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.tco-inline-num input {
-  width: 5.5rem;
-}
-
-.tco-tax-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: flex-start;
-}
-
-.tco-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  flex-shrink: 0;
-}
-
-.tco-table-wrap {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.tco-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.75rem;
-  min-width: 18rem;
-}
-
-.tco-table th,
-.tco-table td {
-  padding: 0.4rem 0.35rem;
-  border-bottom: 1px solid var(--line);
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.tco-table th:first-child,
-.tco-table td:first-child {
-  text-align: left;
-}
-
-/* ——— Phone-first transit ETA ——— */
 .fav-chip-row {
   display: flex;
   gap: 0.4rem;
@@ -2848,15 +2458,6 @@ body.sheet-open .brand {
   margin-top: 0.4rem;
 }
 
-.morning-line {
-  margin: 0 0 0.65rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.9rem;
-  background: var(--panel);
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
 
 .home-traffic {
   margin: 0 0 0.7rem;
@@ -3416,6 +3017,7 @@ button.jp-kana {
 }
 
 :root[data-theme="light"] .brand,
+:root[data-theme="light"] .panel-head h2,
 :root[data-theme="light"] .panel-head-label,
 :root[data-theme="light"] .clock-time,
 :root[data-theme="light"] .search-sector-title,
@@ -3445,13 +3047,14 @@ button.jp-kana {
   background: rgba(255, 255, 255, 0.94);
 }
 
+:root[data-theme="light"] .bus-route-input,
 :root[data-theme="light"] .bus-filter,
 :root[data-theme="light"] .field input,
-:root[data-theme="light"] .tco-inline-num input,
 :root[data-theme="light"] .split-input,
 :root[data-theme="light"] .transit-search input {
   background: #f3f6f4;
   color: var(--ink);
+  border-color: rgba(18, 34, 26, 0.22);
 }
 
 :root[data-theme="light"] .drawer-cat-link,
@@ -3462,8 +3065,6 @@ button.jp-kana {
 :root[data-theme="light"] .split-pill,
 :root[data-theme="light"] .eta-card,
 :root[data-theme="light"] .traffic-card,
-:root[data-theme="light"] .tco-kpi,
-:root[data-theme="light"] .tco-card,
 :root[data-theme="light"] .transit-pin,
 :root[data-theme="light"] .transit-unpin-btn,
 :root[data-theme="light"] .status-pill,
@@ -3494,10 +3095,6 @@ button.jp-kana {
   color: #7c470b;
 }
 
-:root[data-theme="light"] .tco-tax-tab[aria-selected="true"],
-:root[data-theme="light"] .tco-field-top b {
-  color: #165c87;
-}
 
 :root[data-theme="light"] .arcade-card,
 :root[data-theme="light"] .jp-choice,
@@ -3538,38 +3135,6 @@ button.jp-kana {
   background: rgba(224, 122, 104, 0.14);
 }
 
-.morning-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 0 0.7rem;
-  min-height: 1.75rem;
-}
-
-.morning-chip {
-  appearance: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.24rem 0.68rem;
-  min-height: 30px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
-}
-
-.morning-chip:hover {
-  border-color: rgba(var(--accent-rgb), 0.55);
-  background: rgba(var(--accent-rgb), 0.12);
-}
-
-.morning-chip:active {
-  transform: scale(0.97);
-}
-
 .panel-collapse-btn {
   appearance: none;
   flex-shrink: 0;
@@ -3604,12 +3169,8 @@ button.jp-kana {
 .panel[data-panel-id="holiday"],
 .panel[data-panel-id="bus"],
 .panel[data-panel-id="mtr"],
-.panel[data-panel-id="gmb"],
-.panel[data-panel-id="citybus"],
 .panel[data-panel-id="parking"],
-.panel[data-panel-id="radio"],
-.panel[data-panel-id="traffic"],
-.panel[data-panel-id="tco"] {
+.panel[data-panel-id="traffic"] {
   border: 1px solid var(--line);
   border-left-width: 3.5px;
   box-shadow: var(--shadow);
@@ -3620,12 +3181,8 @@ button.jp-kana {
 .panel[data-panel-id="holiday"] { border-left-color: #d4a15a; }
 .panel[data-panel-id="bus"] { border-left-color: #e07070; }
 .panel[data-panel-id="mtr"] { border-left-color: #45b06c; }
-.panel[data-panel-id="gmb"] { border-left-color: #1f8a4c; }
-.panel[data-panel-id="citybus"] { border-left-color: #e08a2c; }
 .panel[data-panel-id="parking"] { border-left-color: #1aa3a8; }
-.panel[data-panel-id="radio"] { border-left-color: #9b7ed9; }
 .panel[data-panel-id="traffic"] { border-left-color: #e0a060; }
-.panel[data-panel-id="tco"] { border-left-color: #5aa7d6; }
 
 .home-empty {
   display: flex;
@@ -3710,7 +3267,6 @@ button.jp-kana {
   }
 }
 
-:root[data-theme="light"] .morning-chip,
 :root[data-theme="light"] .panel-collapse-btn {
   background: rgba(18, 34, 26, 0.04);
 }
@@ -3979,12 +3535,6 @@ button.jp-kana {
   align-items: center;
   gap: 0.45rem;
   margin-bottom: 0.45rem;
-}
-
-.home-top-bar .morning-line {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
 }
 
 .home-refresh-all {
@@ -5296,4 +4846,340 @@ body[data-view="map"] .topbar {
   background: rgba(27, 108, 163, 0.1);
   color: #134a72;
 }
+
+.hkmap-empty-hint {
+  font-size: 0.78rem;
+  color: #a9bbb2;
+  padding: 0.28rem 0.15rem;
+}
+
+:root[data-theme="light"] .hkmap-empty-hint {
+  color: #4f6359;
+}
+
+/* === Compact Top Clock + Weather Strip (Bus-First Home) === */
+.home-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+  padding: 0.34rem 0.55rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid rgba(180, 210, 200, 0.24);
+  background: #141b21;
+}
+
+.top-clock-mini {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.36rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.top-clock-time {
+  font-size: 1.06rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.top-clock-date {
+  font-size: 0.76rem;
+  color: #b7c6be;
+  white-space: nowrap;
+}
+
+.top-weather-mini {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  max-width: 11.5rem;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 210, 200, 0.28);
+  background: #1c262e;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.top-weather-mini:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+.commute-btn {
+  color: #d6e2dc;
+  border-color: rgba(180, 210, 200, 0.28);
+  background: #141c22;
+}
+
+.mtr-search-toggle-row {
+  margin-top: 0.55rem;
+}
+
+/* === Compact Transit Hub Operator Chip Bar === */
+.transit-modes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-bottom: 0.45rem;
+}
+
+.transit-chip-tab {
+  appearance: none;
+  min-height: 36px;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(180, 210, 200, 0.24);
+  background: #161f26;
+  color: #d6e2dc;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.transit-chip-tab.is-active,
+.transit-chip-tab[aria-pressed="true"] {
+  border-color: rgba(var(--accent-rgb), 0.72);
+  background: rgba(var(--accent-rgb), 0.2);
+  color: #ffffff;
+}
+
+.transit-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.72rem;
+  border: 1px solid rgba(180, 210, 200, 0.18);
+  background: #12191f;
+}
+
+/* === Unified Home Bus List (KMB + Citybus + GMB) === */
+.ubus-add-btn {
+  appearance: none;
+  min-height: 34px;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ubus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ubus-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.85rem;
+  border: 1.5px solid rgba(180, 210, 200, 0.24);
+  background: #182128;
+}
+
+.ubus-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ubus-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.ubus-op {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.38rem;
+  border-radius: 0.42rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+.ubus-op.is-kmb {
+  background: #cf355f;
+}
+
+.ubus-op.is-ctb {
+  background: #c98310;
+}
+
+.ubus-op.is-gmb {
+  background: #1e874c;
+}
+
+.ubus-route {
+  flex: 0 0 auto;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.ubus-dest {
+  flex: 1 1 6rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: #cddad3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ubus-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.ubus-stop {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: #b0bfb7;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ubus-row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.ubus-del-btn {
+  appearance: none;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(180, 210, 200, 0.24);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.ubus-del-btn:hover {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.ubus-eta {
+  flex: 0 0 auto;
+  min-width: 4.3rem;
+  max-width: 5.5rem;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+}
+
+.ubus-eta-main {
+  font-size: 1.08rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.ubus-eta.is-soon .ubus-eta-main {
+  color: var(--accent);
+}
+
+.ubus-eta-sub {
+  font-size: 0.68rem;
+  color: #b0bfb7;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.transit-home-tag {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  padding: 0.15rem 0.2rem;
+}
+
+/* Light theme overrides for compact strip, transit hub chips & unified bus */
+:root[data-theme="light"] .home-top-strip,
+:root[data-theme="light"] .transit-mode-bar {
+  background: #f5f8f6;
+  border-color: rgba(18, 34, 26, 0.16);
+}
+
+:root[data-theme="light"] .top-clock-date,
+:root[data-theme="light"] .ubus-stop,
+:root[data-theme="light"] .ubus-eta-sub {
+  color: var(--ink-soft);
+}
+
+:root[data-theme="light"] .top-weather-mini,
+:root[data-theme="light"] .ubus-row,
+:root[data-theme="light"] .transit-chip-tab {
+  background: #ffffff;
+  border-color: rgba(18, 34, 26, 0.18);
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .transit-chip-tab.is-active,
+:root[data-theme="light"] .transit-chip-tab[aria-pressed="true"] {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.65);
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .commute-btn {
+  background: #ffffff;
+  border-color: rgba(18, 34, 26, 0.18);
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .ubus-dest {
+  color: #31453b;
+}
+
+:root[data-theme="light"] .ubus-del-btn {
+  border-color: rgba(18, 34, 26, 0.18);
+}
+
 

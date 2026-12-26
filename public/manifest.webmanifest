@@ -1,7 +1,7 @@
 {
   "name": "my helper",
   "short_name": "my helper",
-  "description": "個人儀表板：天氣、巴士 ETA、港鐵班次、港台電台",
+  "description": "個人儀表板：巴士 ETA、港鐵班次、香港交通地圖與天文台天氣",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

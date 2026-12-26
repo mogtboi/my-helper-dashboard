@@ -1,16 +1,5 @@
 import { escapeHtml } from "./escapeHtml.js";
 import { loadPins, savePins, subscribePins, MAX_PINS } from "./transitStore.js";
-import { freshnessBarHtml, freshnessLabel, makeRefreshController } from "./transitUi.js";
-import { showToast } from "./toast.js";
-import {
-  loadCommute,
-  getItemScene,
-  cycleItemScene,
-  matchesScene,
-  sceneTagLabel,
-  subscribeCommute,
-  setCommuteScene,
-} from "./commuteStore.js";
 
 const CTB = "https://rt.data.gov.hk/v2/transport/citybus";
 const DIRS = [
@@ -122,7 +111,13 @@ function routeDestForDir(match, dirCode) {
   return dirCode === "I" ? String(match.orig_tc || "") : String(match.dest_tc || "");
 }
 
-export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, onOpenHub = null } = {}) {
+export function citybusPinKey(pin) {
+  return `${pin.stop}-${pin.route}-${pin.dir}`;
+}
+
+export { etaLine as formatCtbEta, etasFor as fetchCtbPinEtas };
+
+export function createCitybus(root, { onStatus } = {}) {
   const state = {
     query: "",
     matches: [],
@@ -135,102 +130,15 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
     loading: false,
   };
   let pins = loadPins("citybus");
-  let homeEtas = {};
-  let timer = null;
-  let lastHomeFetchAt = 0;
-  let freshTimer = null;
-  let freshLabelEl = null;
   let stopsSeq = 0;
   let etaSeq = 0;
 
-  const paintFreshness = () => {
-    if (freshLabelEl) freshLabelEl.textContent = freshnessLabel(lastHomeFetchAt);
-  };
-
-  if (mode === "home" && actionsEl) {
-    actionsEl.innerHTML = freshnessBarHtml("citybus");
-    freshLabelEl = actionsEl.querySelector("#citybus-fresh");
-    makeRefreshController({
-      button: actionsEl.querySelector("#citybus-refresh"),
-      onRefresh: () => refreshHome(),
-    });
-  }
-
   const unsub = subscribePins("citybus", (next) => {
     pins = next;
-    if (mode === "home") refreshHome();
-    else paint();
-  });
-  const unsubCommute = subscribeCommute(() => {
-    if (mode === "home") paintHome();
+    paint();
   });
 
-  const pinKey = (pin) => `${pin.stop}-${pin.route}-${pin.dir}`;
-
-  const paintHome = () => {
-    if (!pins.length) {
-      root.innerHTML = `<div class="home-empty">
-        <p class="muted">未有釘選城巴路線。</p>
-        ${onOpenHub ? `<button type="button" class="home-empty-btn" data-open-hub>去交通總覽新增 →</button>` : ""}
-      </div>`;
-      return;
-    }
-    const activeScene = loadCommute().scene;
-    const shown = pins.filter((pin) => matchesScene(`citybus:${pinKey(pin)}`, activeScene));
-    if (!shown.length) {
-      root.innerHTML = `<div class="home-empty">
-        <p class="muted">呢個場景未標記城巴路線。</p>
-        <button type="button" class="home-empty-btn" data-reset-scene>顯示全部</button>
-      </div>`;
-      return;
-    }
-    root.innerHTML = shown
-      .map((pin) => {
-        const pack = homeEtas[pinKey(pin)];
-        const dest = String(pack?.rows?.[0]?.dest_tc || pin.dest || "").trim();
-        const body = !pack
-          ? `<li class="skel-row"><span class="skel-line"></span><span class="skel-line is-short"></span></li>`
-          : pack.message
-            ? `<li>${escapeHtml(pack.message)}</li>`
-            : pack.rows.length
-              ? pack.rows.map((row) => `<li>${escapeHtml(etaLine(row))}</li>`).join("")
-              : `<li>暫時冇班次</li>`;
-        const id = pinKey(pin);
-        const tag = getItemScene(`citybus:${id}`);
-        return `<article class="transit-pin">
-          <div class="transit-pin-head">
-            <h3>${escapeHtml(pin.route)} → ${escapeHtml(dest)}</h3>
-            <button type="button" class="scene-tag-btn${tag !== "all" ? " is-tagged" : ""}" data-home-scene="${escapeHtml(id)}" title="切換返工／放工標籤">${escapeHtml(sceneTagLabel(tag))}</button>
-            <button type="button" class="transit-unpin-btn" data-home-unpin="${escapeHtml(id)}" aria-label="取消釘選 ${escapeHtml(pin.route || "")}">✕</button>
-          </div>
-          <p>${escapeHtml(pin.name || pin.stop || "")}</p>
-          <ul class="transit-etas">${body}</ul>
-        </article>`;
-      })
-      .join("");
-  };
-
-  const refreshHome = async () => {
-    if (mode === "home" && (!root.isConnected || root.closest("[hidden]"))) return;
-    paintHome();
-    if (!pins.length) return;
-    const next = {};
-    let anyOk = false;
-    await Promise.all(
-      pins.map(async (pin) => {
-        const res = await etasFor(pin.stop, pin.route, pin.dir);
-        if (res.ok) anyOk = true;
-        next[pinKey(pin)] = res.ok ? { rows: res.rows, message: "" } : { rows: [], message: res.message || "到站資料暫無" };
-      })
-    );
-    homeEtas = next;
-    if (anyOk) {
-      lastHomeFetchAt = Date.now();
-      paintFreshness();
-    }
-    paintHome();
-    onStatus?.("城巴已更新");
-  };
+  const pinKey = citybusPinKey;
 
   const paint = () => {
     const matches = state.matches
@@ -376,40 +284,6 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
   };
 
   root.addEventListener("click", (e) => {
-    if (e.target.closest("[data-reset-scene]")) {
-      setCommuteScene("all");
-      return;
-    }
-    const sceneBtn = e.target.closest("[data-home-scene]");
-    if (sceneBtn) {
-      const nextTag = cycleItemScene(`citybus:${sceneBtn.dataset.homeScene}`);
-      onStatus?.(`場景標籤：${sceneTagLabel(nextTag)}`);
-      return;
-    }
-    if (e.target.closest("[data-open-hub]")) {
-      onOpenHub?.();
-      return;
-    }
-    const unpinBtn = e.target.closest("[data-home-unpin]");
-    if (unpinBtn) {
-      const id = unpinBtn.dataset.homeUnpin || "";
-      const removed = pins.find((row) => pinKey(row) === id);
-      if (!removed) return;
-      const prevPins = pins.slice();
-      pins = pins.filter((row) => pinKey(row) !== id);
-      savePins("citybus", pins);
-      if (mode === "home") paintHome();
-      onStatus?.("已取消釘選");
-      const label = `${removed.route || ""} ${removed.name || ""}`.trim();
-      showToast(label ? `已取消釘選 ${label}` : "已取消釘選", {
-        onAction: () => {
-          pins = prevPins;
-          savePins("citybus", pins);
-          onStatus?.("已復原釘選");
-        },
-      });
-      return;
-    }
     const routeBtn = e.target.closest("[data-ctb-route]");
     if (routeBtn) {
       state.route = routeBtn.dataset.ctbRoute || "";
@@ -443,27 +317,13 @@ export function createCitybus(root, { mode = "hub", actionsEl = null, onStatus, 
 
   return {
     start() {
-      if (mode === "home") {
-        refreshHome();
-        if (!timer) timer = setInterval(refreshHome, 60000);
-        if (actionsEl && !freshTimer) {
-          paintFreshness();
-          freshTimer = setInterval(paintFreshness, 1000);
-        }
-        return;
-      }
       paint();
     },
     refresh() {
-      if (mode === "home") refreshHome();
+      paint();
     },
     destroy() {
-      if (timer) clearInterval(timer);
-      if (freshTimer) clearInterval(freshTimer);
-      timer = null;
-      freshTimer = null;
       unsub();
-      unsubCommute();
     },
   };
 }

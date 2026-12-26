@@ -3,17 +3,24 @@ export const PANEL_ORDER_KEY = "my-helper.panel-order.v1";
 export const PANEL_COLLAPSED_KEY = "my-helper.panel-collapsed.v1";
 
 export const DEFAULT_PANEL_ORDER = [
-  "clock",
+  "bus",
+  "mtr",
   "weather",
   "holiday",
   "notes",
-  "bus",
-  "mtr",
-  "gmb",
-  "citybus",
   "parking",
-  "radio",
 ];
+
+const LEGACY_DEFAULT_ORDERS = [
+  ["clock", "weather", "holiday", "notes", "bus", "mtr", "gmb", "citybus", "parking", "radio"],
+  ["clock", "weather", "holiday", "bus", "mtr", "gmb", "citybus", "parking", "radio"],
+];
+
+function isLegacyDefaultOrder(arr) {
+  return LEGACY_DEFAULT_ORDERS.some(
+    (legacy) => arr.length === legacy.length && legacy.every((id, i) => arr[i] === id)
+  );
+}
 
 /** Viewport edge zone (px) that triggers auto-scroll while dragging. */
 const EDGE_ZONE = 72;
@@ -55,6 +62,7 @@ export function loadPanelOrder() {
     if (!raw) return [...DEFAULT_PANEL_ORDER];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [...DEFAULT_PANEL_ORDER];
+    if (isLegacyDefaultOrder(parsed)) return [...DEFAULT_PANEL_ORDER];
     const known = new Set(DEFAULT_PANEL_ORDER);
     const cleaned = parsed.filter((id) => known.has(id));
     for (const id of DEFAULT_PANEL_ORDER) {

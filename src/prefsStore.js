@@ -4,35 +4,29 @@ export const APPEARANCE_KEY = "my-helper.appearance.v1";
 
 /** All home modules that can be toggled. */
 export const MODULE_CATALOG = [
-  { id: "clock", nameTc: "時鐘", category: "電台" },
-  { id: "weather", nameTc: "天氣（含警示／UV／空氣／日出）", category: "天氣" },
-  { id: "bus", nameTc: "巴士 ETA", category: "巴士" },
+  { id: "bus", nameTc: "我的巴士（九巴・城巴・小巴）", category: "巴士" },
   { id: "mtr", nameTc: "港鐵下一班車", category: "港鐵" },
-  { id: "gmb", nameTc: "專線小巴", category: "巴士" },
-  { id: "citybus", nameTc: "城巴", category: "巴士" },
+  { id: "clock", nameTc: "頂部時鐘", category: "天氣" },
+  { id: "weather", nameTc: "天氣（含警示／UV／空氣／日出）", category: "天氣" },
   { id: "parking", nameTc: "停車場", category: "巴士" },
   { id: "holiday", nameTc: "公眾假期倒數", category: "假期" },
   { id: "notes", nameTc: "快速筆記／待辦", category: "筆記" },
-  { id: "radio", nameTc: "電台（港台）", category: "電台" },
 ];
 
 /** Nested under sidebar「設定」 */
-export const SETTINGS_CATEGORIES = ["天氣", "巴士", "港鐵", "假期", "筆記", "外觀", "電台"];
+export const SETTINGS_CATEGORIES = ["巴士", "港鐵", "天氣", "假期", "筆記", "外觀"];
 
 /** @deprecated use SETTINGS_CATEGORIES — kept for any older imports */
 export const DRAWER_CATEGORIES = SETTINGS_CATEGORIES;
 
 export const DEFAULT_ENABLED = {
-  clock: true,
-  weather: true,
   bus: true,
   mtr: true,
-  gmb: false,
-  citybus: false,
+  clock: true,
+  weather: true,
   parking: false,
-  holiday: true,
-  notes: true,
-  radio: true,
+  holiday: false,
+  notes: false,
 };
 
 export const FONT_STEPS = [
@@ -51,7 +45,6 @@ export const SHORTCUT_OPTIONS = [
   { id: "none", label: "唔顯示" },
   { id: "map", label: "地圖" },
   { id: "fx", label: "外幣" },
-  { id: "tco", label: "買車" },
   { id: "traffic", label: "路況" },
   { id: "arcade", label: "Arcade" },
 ];

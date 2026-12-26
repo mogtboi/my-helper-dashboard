@@ -12,13 +12,12 @@ import {
 import { downloadBackupJson, importBackupText } from "./backup.js";
 
 const CAT_BLURBS = {
-  天氣: "地區天氣、警告、UV、空氣質素、日出日落",
-  巴士: "九巴喺主頁卡搜尋；小巴、城巴、停車場喺交通總覽",
+  巴士: "主頁統一顯示九巴／城巴／小巴；新增與管理喺交通總覽",
   港鐵: "下一班車 ETA 同車站設定",
+  天氣: "頂部時鐘、地區天氣、警告、UV、空氣質素、日出日落",
   假期: "公眾假期倒數、今日是否假期、本月勞工假日數",
   筆記: "本機快速筆記同待辦清單（只存呢部機，可匯出備份）",
   外觀: "深淺色模式、字體大小同主題色（只存呢部機）",
-  電台: "港台電台同埋時鐘主頁顯示",
 };
 
 const CAT_SETTINGS_FOCUS = {
@@ -30,23 +29,22 @@ const DRAWER_GROUPS = [
   {
     heading: "日常出行",
     items: [
-      { id: "home", nameTc: "主頁", blurb: "儀表板各資訊面板" },
-      { id: "map", nameTc: "🗺️ 香港交通地圖", blurb: "全螢幕地圖・港鐵／九巴／城巴・氣溫・急症室" },
-      { id: "transit", nameTc: "交通總覽", blurb: "九巴/港鐵/小巴/城巴/車位" },
+      { id: "home", nameTc: "主頁", blurb: "我的巴士優先儀表板" },
+      { id: "map", nameTc: "🗺️ 香港交通地圖", blurb: "地政總署底圖・港鐵／九巴／城巴・氣溫・急症室" },
+      { id: "transit", nameTc: "交通總覽", blurb: "搜尋及新增九巴／港鐵／小巴／城巴／車位" },
       { id: "traffic", nameTc: "交通消息", blurb: "特別交通消息／封路／改道" },
     ],
   },
   {
     heading: "生活消閒與工具",
     items: [
-      { id: "fx", nameTc: "💴 外幣／退稅計數", blurb: "免稅回贈・簽卡同現金" },
-      { id: "tco", nameTc: "買車成本", blurb: "買車 vs 搭車 · EV vs 油車 TCO" },
-      { id: "arcade", nameTc: "Arcade", blurb: "3v3 卡牌・日文特訓・像素夥伴・2048" },
+      { id: "fx", nameTc: "💴 外幣／退稅計數", blurb: "免稅回贈・簽卡同現金・AA 分帳" },
+      { id: "arcade", nameTc: "Arcade", blurb: "日文特訓 Lv.1–9・2048" },
     ],
   },
   {
     heading: "系統",
-    items: [{ id: "settings", nameTc: "設定", blurb: "加到主頁、天氣／巴士／港鐵等" }],
+    items: [{ id: "settings", nameTc: "設定", blurb: "主頁模組開關、外觀、本機備份" }],
   },
 ];
 
@@ -75,7 +73,6 @@ function toggleRow(mod, on) {
 
 /**
  * Phone: full-width sheet from 更多. Desktop: side drawer.
- * Groups: 交通消息、外幣、買車成本、設定.
  */
 export function createDrawer({
   root,
@@ -89,7 +86,6 @@ export function createDrawer({
   onNavigateHome,
   onNavigateMap,
   onNavigateTraffic,
-  onNavigateTco,
   onNavigateTransit,
   onNavigateFx,
   onNavigateArcade,
@@ -104,7 +100,7 @@ export function createDrawer({
         <h2 id="drawer-title">選單</h2>
         <button type="button" class="icon-btn" data-drawer-close aria-label="關閉">✕</button>
       </header>
-      <p class="drawer-note" id="drawer-note">主頁、交通消息、買車成本，或者入設定。</p>
+      <p class="drawer-note" id="drawer-note">主頁、地圖、交通總覽、外幣、Arcade 或設定。</p>
       <div class="drawer-body" id="drawer-body"></div>
     </aside>
   `;
@@ -129,7 +125,7 @@ export function createDrawer({
 
   const renderRoot = () => {
     titleEl.textContent = "選單";
-    noteEl.textContent = "交通消息、外幣、買車成本、Arcade、設定。";
+    noteEl.textContent = "地圖、交通總覽、交通消息、外幣、Arcade 與設定。";
     backBtn.hidden = true;
     body.innerHTML = `
       <nav class="drawer-cat-list" aria-label="選單">
@@ -262,11 +258,6 @@ export function createDrawer({
             : ""
         }
         ${
-          cat === "電台"
-            ? `<p class="drawer-page-info muted">港台電台串流同主頁時鐘顯示；設定只存呢部機。</p>`
-            : ""
-        }
-        ${
           settingsLabel && settingsFocus
             ? `<button type="button" class="tab drawer-settings-btn" data-open-settings data-settings-focus="${settingsFocus}">${settingsLabel}</button>`
             : ""
@@ -350,11 +341,6 @@ export function createDrawer({
       if (id === "traffic") {
         setOpen(false);
         onNavigateTraffic?.();
-        return;
-      }
-      if (id === "tco") {
-        setOpen(false);
-        onNavigateTco?.();
         return;
       }
       if (id === "transit") {

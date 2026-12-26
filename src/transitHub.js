@@ -7,11 +7,11 @@ import { createCitybus } from "./citybus.js";
 import { createParking } from "./parking.js";
 
 const MODES = [
-  { id: "bus", label: "🚌 九巴" },
-  { id: "mtr", label: "🚇 港鐵" },
-  { id: "gmb", label: "🚐 專線小巴" },
-  { id: "citybus", label: "🚍 城巴" },
-  { id: "parking", label: "🅿️ 停車場" },
+  { id: "bus", label: "🚌 九巴", homeToggle: true },
+  { id: "citybus", label: "🚍 城巴", homeToggle: false },
+  { id: "gmb", label: "🚐 專線小巴", homeToggle: false },
+  { id: "mtr", label: "🚇 港鐵", homeToggle: true },
+  { id: "parking", label: "🅿️ 停車場", homeToggle: true },
 ];
 
 export function createTransitHub(root, options = {}) {
@@ -39,13 +39,22 @@ export function createTransitHub(root, options = {}) {
     const box = root.querySelector("#transit-modes");
     if (!box) return;
     box.innerHTML = MODES.map((mode) => {
-      const shown = isModuleOn(enabled, mode.id);
       const on = active === mode.id;
-      return `<div class="transit-mode${on ? " is-active" : ""}">
-        <button type="button" class="transit-mode-name" data-pick-mode="${escapeHtml(mode.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(mode.label)}</button>
-        <button type="button" class="transit-home-btn" data-home-toggle="${escapeHtml(mode.id)}" aria-pressed="${shown ? "true" : "false"}">${shown ? "✓ 已在主頁" : "＋ 加到主頁"}</button>
-      </div>`;
+      return `<button type="button" class="transit-chip-tab${on ? " is-active" : ""}" data-pick-mode="${escapeHtml(mode.id)}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(mode.label)}</button>`;
     }).join("");
+
+    const bar = root.querySelector("#transit-mode-bar");
+    if (!bar) return;
+    const cur = MODES.find((m) => m.id === active) || MODES[0];
+    if (cur.homeToggle) {
+      const shown = isModuleOn(enabled, cur.id);
+      bar.innerHTML = `
+        <span class="transit-home-tag">${escapeHtml(cur.label)}主頁卡片</span>
+        <button type="button" class="transit-home-btn" data-home-toggle="${escapeHtml(cur.id)}" aria-pressed="${shown ? "true" : "false"}">${shown ? "✓ 已在主頁" : "＋ 加到主頁"}</button>
+      `;
+    } else {
+      bar.innerHTML = `<span class="transit-home-tag">釘選後會自動顯示喺主頁「我的巴士」</span>`;
+    }
   };
 
   const showPanel = () => {
@@ -72,12 +81,12 @@ export function createTransitHub(root, options = {}) {
 
   const shell = () => {
     root.innerHTML = `
-      <p class="muted transit-intro">揀一個交通工具，下面先顯示嗰個搜尋。右邊按鈕只切換主頁卡。</p>
-      <div id="transit-modes" class="transit-modes"></div>
+      <div id="transit-modes" class="transit-modes-bar" role="tablist" aria-label="交通工具"></div>
+      <div id="transit-mode-bar" class="transit-mode-bar"></div>
       <div data-hub-panel="bus" class="transit-panel"></div>
-      <div data-hub-panel="mtr" class="transit-panel" hidden></div>
-      <div data-hub-panel="gmb" class="transit-panel" hidden></div>
       <div data-hub-panel="citybus" class="transit-panel" hidden></div>
+      <div data-hub-panel="gmb" class="transit-panel" hidden></div>
+      <div data-hub-panel="mtr" class="transit-panel" hidden></div>
       <div data-hub-panel="parking" class="transit-panel" hidden></div>
     `;
     const busPanel = root.querySelector('[data-hub-panel="bus"]');
@@ -98,8 +107,8 @@ export function createTransitHub(root, options = {}) {
       onSelectionChange: (next) => onMtrSelection?.(next),
       idPrefix: "hub-mtr",
     });
-    gmb = createGmb(root.querySelector('[data-hub-panel="gmb"]'), { mode: "hub", onStatus });
-    citybus = createCitybus(root.querySelector('[data-hub-panel="citybus"]'), { mode: "hub", onStatus });
+    gmb = createGmb(root.querySelector('[data-hub-panel="gmb"]'), { onStatus });
+    citybus = createCitybus(root.querySelector('[data-hub-panel="citybus"]'), { onStatus });
     parking = createParking(root.querySelector('[data-hub-panel="parking"]'), { mode: "hub", onStatus });
     showPanel();
   };

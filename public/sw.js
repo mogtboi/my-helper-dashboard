@@ -1,5 +1,5 @@
 /* my helper dashboard — static shell cache only. No API caching. */
-const CACHE = "my-helper-shell-v43";
+const CACHE = "my-helper-shell-v44";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never cache live weather / bus / mtr / parking / radio / FX / map tiles / AED / cameras
+  // Never cache live weather / bus / mtr / parking / FX / LandsD map tiles / AED / cameras
   if (
     url.hostname.includes("weather.gov.hk") ||
     url.hostname.includes("hko.gov.hk") ||
@@ -44,11 +44,8 @@ self.addEventListener("fetch", (event) => {
     url.hostname.includes("data.one.gov.hk") ||
     url.hostname.includes("td.gov.hk") ||
     url.hostname.includes("ha.org.hk") ||
-    url.hostname.includes("openfreemap.org") ||
     url.hostname.includes("hkmapservice.gov.hk") ||
-    url.hostname.includes("open.er-api.com") ||
-    url.hostname.includes("akamaized.net") ||
-    url.hostname.includes("rthk.hk")
+    url.hostname.includes("open.er-api.com")
   ) {
     return;
   }
